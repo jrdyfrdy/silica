@@ -1,6 +1,8 @@
-import { ArrowRight, Compass } from 'lucide-react';
+import { ArrowRight, Compass, GraduationCap } from 'lucide-react';
 
-export function IntroOverlay({ visible, onStartGuided, onStartSandbox }) {
+export function IntroOverlay({ visible, completedCount, totalCount, onStartGuided, onStartSandbox }) {
+  const hasProgress = completedCount > 0;
+
   return (
     <div
       id="intro-overlay"
@@ -8,11 +10,11 @@ export function IntroOverlay({ visible, onStartGuided, onStartSandbox }) {
       aria-hidden={!visible}
     >
       <div className="intro-content">
-        <p className="intro-kicker">Interactive VLSI Studio</p>
+        <p className="intro-kicker">SkyWater 130nm · 14-Day Interactive VLSI Studio</p>
         <h1 className="intro-title">SILICA</h1>
         <p className="intro-subtitle">
-          From a single microscopic electron valve to a billion-transistor silicon die.
-          Touch every layer, slice through solid silicon, and watch light carve logic in real time.
+          Master real silicon engineering from doped MOSFETs and CMOS sizing through sky130A
+          mask DRC/LVS, Verilog RTL synthesis, OpenSTA timing closure, and GDSII tapeout.
         </p>
         <div className="intro-actions">
           <button
@@ -21,8 +23,17 @@ export function IntroOverlay({ visible, onStartGuided, onStartSandbox }) {
             className="btn-primary"
             onClick={onStartGuided}
           >
-            Start Chapter 01
-            <ArrowRight size={16} strokeWidth={2.2} />
+            {hasProgress ? (
+              <>
+                <GraduationCap size={16} strokeWidth={2.1} />
+                Continue Bootcamp ({completedCount}/{totalCount})
+              </>
+            ) : (
+              <>
+                Start Day 01 Bootcamp
+                <ArrowRight size={16} strokeWidth={2.2} />
+              </>
+            )}
           </button>
           <button
             id="btn-start-sandbox"

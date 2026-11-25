@@ -396,19 +396,26 @@ export class DieScene {
 
   setState(dieState) {
     this.state = { ...dieState };
-    this.dieMetrics = solveDie({ clockGhz: this.state.clockGhz });
+    this.dieMetrics = solveDie({
+      clockGhz: this.state.clockGhz,
+      pdnLevel: this.state.pdnLevel || 'standard',
+    });
   }
 
   update(dt, elapsed) {
     this.smoothExplode += (this.state.explode - this.smoothExplode) * Math.min(1, dt * 7.5);
     const e = this.smoothExplode;
 
-    // Lift Metal 1–5 layers smoothly along Y
-    this.metalLayers.forEach((ml) => {
+    // Lift Metal 1–5 layers smoothly along Y; physically thicken Metal 5 PDN straps when Reinforced!
+    const pdnScale = this.state.pdnLevel === 'reinforced' ? 1.85 : 1.0;
+    this.metalLayers.forEach((ml, idx) => {
       ml.group.position.y = e * ml.lift;
+      if (idx === 2) {
+        ml.group.scale.y += (pdnScale - ml.group.scale.y) * Math.min(1, dt * 10);
+      }
     });
 
-    // Fade the nickel Heat Spreader cleanly away above 45% explode or in Signals/Thermal view so top bar stays pristine
+    // Fade the nickel Heat Spreader cleanly away above 45% explode or in Signals/IR/Thermal view so top bar stays pristine
     const inInspectMode = this.state.viewMode !== 'silicon';
     const lidFade = inInspectMode ? 0.0 : Math.max(0.0, 0.96 - e * 2.15);
     this.ihsGroup.position.y = e * 3.6;
@@ -430,6 +437,14 @@ export class DieScene {
         entry.mat.emissive.lerp(this._tempColor, Math.min(1, dt * 9));
         const hotIntensity = 0.16 + metrics.load * 0.54 + 0.04 * Math.sin(elapsed * 3.0 + metrics.load * 5);
         entry.mat.emissiveIntensity += (hotIntensity - entry.mat.emissiveIntensity) * Math.min(1, dt * 9);
+      } else if (mode === 'irDrop') {
+        // IR Voltage Drop Map: Safe (<45 mV) clean jade-teal -> Warning (>65 mV) amber-coral!
+        const irFrac = Math.max(0, Math.min(1, (metrics.irMv - 18) / 88));
+        this._tempColor.lerpColors(new THREE.Color(0x1f6e62), new THREE.Color(0xf06d38), irFrac);
+        entry.mat.color.lerp(this._tempColor, Math.min(1, dt * 9));
+        entry.mat.emissive.lerp(this._tempColor, Math.min(1, dt * 9));
+        const irGlow = 0.18 + irFrac * 0.58 + 0.04 * Math.sin(elapsed * 4.0);
+        entry.mat.emissiveIntensity += (irGlow - entry.mat.emissiveIntensity) * Math.min(1, dt * 9);
       } else if (mode === 'signals') {
         entry.mat.color.lerp(entry.baseCol, Math.min(1, dt * 9));
         const sigCol = key === 'pll' ? new THREE.Color(0xf2a556) : new THREE.Color(0x4fd1e5);
@@ -437,7 +452,6 @@ export class DieScene {
         const sigIntensity = 0.12 + metrics.load * 0.36 * (0.45 + 0.55 * Math.sin(elapsed * freqPulseSpeed + key.length * 0.9));
         entry.mat.emissiveIntensity += (sigIntensity - entry.mat.emissiveIntensity) * Math.min(1, dt * 9);
       } else {
-        // Pure Photorealistic Silicon Studio mode
         entry.mat.color.lerp(entry.baseCol, Math.min(1, dt * 9));
         entry.mat.emissive.lerp(new THREE.Color(0x1b424d), Math.min(1, dt * 9));
         entry.mat.emissiveIntensity += (0.06 - entry.mat.emissiveIntensity) * Math.min(1, dt * 9);
@@ -445,9 +459,9 @@ export class DieScene {
     }
 
     // Clock H-Tree pulse
-    const targetTreeGlow = mode === 'signals' ? 0.32 + 0.65 * clockWave : mode === 'thermal' ? 0.28 : 0.08;
+    const targetTreeGlow = mode === 'signals' ? 0.32 + 0.65 * clockWave : mode === 'thermal' || mode === 'irDrop' ? 0.26 : 0.08;
     this.clockTreeMat.emissive.lerp(
-      mode === 'thermal' ? new THREE.Color(0xe88a42) : new THREE.Color(0x52e0f5),
+      mode === 'thermal' || mode === 'irDrop' ? new THREE.Color(0xe88a42) : new THREE.Color(0x52e0f5),
       Math.min(1, dt * 9)
     );
     this.clockTreeMat.emissiveIntensity += (targetTreeGlow - this.clockTreeMat.emissiveIntensity) * Math.min(1, dt * 10);

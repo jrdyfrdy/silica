@@ -170,6 +170,7 @@ export class FabScene {
     const nwellPos = [];
     const pactPos = [];
     const nactPos = [];
+    const tapPos = [];
     const polyPos = [];
     const oxPos = [];
     const viaPos = [];
@@ -184,6 +185,7 @@ export class FabScene {
         if (v & LAYER.NWELL) nwellPos.push([x, z]);
         if (v & LAYER.PACT) pactPos.push([x, z]);
         if (v & LAYER.NACT) nactPos.push([x, z]);
+        if (v & LAYER.TAP) tapPos.push([x, z]);
         if (v & LAYER.POLY) {
           polyPos.push([x, z]);
           if ((v & LAYER.PACT) || (v & LAYER.NACT)) {
@@ -218,10 +220,23 @@ export class FabScene {
       return im;
     };
 
-    // Stage 1: N-Well + P+/N+ Active Diffusions
+    // Stage 1: N-Well + P+/N+ Active Diffusions + Sky130 Latch-Up Taps (ntap/ptap)
     buildInstanced(wellGeo, m.nWell, nwellPos, 0.72, this.layerGroups.wells, 'nwell', false);
     buildInstanced(diffGeo, m.pPlus, pactPos, 0.75, this.layerGroups.wells, 'nwell', true);
     buildInstanced(diffGeo, m.nPlus, nactPos, 0.75, this.layerGroups.wells, 'substrate', true);
+    if (tapPos.length) {
+      const tapMat = new THREE.MeshStandardMaterial({
+        color: 0x3ec99a,
+        emissive: 0x1b7a5a,
+        emissiveIntensity: 0.32,
+        metalness: 0.56,
+        roughness: 0.24,
+        side: THREE.DoubleSide,
+        clippingPlanes: this.clippingPlanes,
+      });
+      tapMat.userData.owned = true;
+      buildInstanced(diffGeo, tapMat, tapPos, 0.77, this.layerGroups.wells, 'wellTap', true);
+    }
 
     // Stage 2: Golden Photoresist Coating + Projected UV Light Pattern + Quartz Reticle
     const prMesh = new THREE.Mesh(

@@ -240,6 +240,7 @@ export class CmosScene {
     pActive.receiveShadow = true;
     tagInspectable(pActive, 'nwell');
     this.cellGroup.add(pActive);
+    this.dynamicRefs.pActive = pActive;
 
     const nActive = new THREE.Mesh(
       createBeveledBoxGeometry(activeW, 0.18, 1.04, 0.02),
@@ -249,6 +250,7 @@ export class CmosScene {
     nActive.receiveShadow = true;
     tagInspectable(nActive, 'substrate');
     this.cellGroup.add(nActive);
+    this.dynamicRefs.nActive = nActive;
 
     // Polysilicon Gate Stripes + SiO2 Gate Oxide cushions
     const gateXs = isSingle ? [-0.2] : [-1.1, 0.7];
@@ -390,6 +392,14 @@ export class CmosScene {
     // Smoothly decay transient capacitive switching current burst -> total static stillness!
     this.switchPulse = Math.max(0, this.switchPulse - effDt * 0.92);
     this.smoothOut += (this.solved.output - this.smoothOut) * Math.min(1, effDt * 12);
+
+    // Physical 3D sky130 Wp / Wn active transistor width sizing!
+    if (this.dynamicRefs.pActive && this.dynamicRefs.nActive) {
+      const pTargetZ = 0.62 + (((this.state.wpNm || 1000) - 420) / 1980) * 0.92;
+      const nTargetZ = 0.62 + (((this.state.wnNm || 420) - 420) / 1980) * 0.92;
+      this.dynamicRefs.pActive.scale.z += (pTargetZ - this.dynamicRefs.pActive.scale.z) * Math.min(1, dt * 10);
+      this.dynamicRefs.nActive.scale.z += (nTargetZ - this.dynamicRefs.nActive.scale.z) * Math.min(1, dt * 10);
+    }
 
     // Polysilicon gate illumination based on Input A & B
     const inputs = [this.state.inputA, this.state.inputB];

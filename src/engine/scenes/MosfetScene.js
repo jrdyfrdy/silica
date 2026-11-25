@@ -53,7 +53,7 @@ export class MosfetScene {
     this.clippingPlanes = clippingPlanes;
     this.quality = quality;
 
-    this.state = { vGate: 0.25, vDrain: 1.2, polarity: 'nmos' };
+    this.state = { vGate: 0.25, vDrain: 1.2, polarity: 'nmos', widthNm: 650, lengthNm: 150, corner: 'tt' };
     this.physics = solveMosfet(this.state);
     this.smooth = {
       channel: 0,
@@ -62,6 +62,8 @@ export class MosfetScene {
       speed: 0,
       gateField: 0.1,
       isPmos: 0,
+      scaleW: 1.0,
+      scaleL: 1.0,
     };
 
     this._buildGeometry();
@@ -371,6 +373,17 @@ export class MosfetScene {
     this.smooth.speed += (p.carrierSpeed - this.smooth.speed) * lerp;
     this.smooth.gateField += (p.gateField - this.smooth.gateField) * lerp;
     this.smooth.isPmos += (isPmosTarget - this.smooth.isPmos) * lerp;
+
+    // Live 3D Sky130 physical W (420..2400 nm) & L (150..600 nm) geometry morphing!
+    const tgtScaleW = 0.72 + (((this.state.widthNm || 650) - 420) / 1980) * 0.68;
+    const tgtScaleL = 0.8 + (((this.state.lengthNm || 150) - 150) / 450) * 0.56;
+    this.smooth.scaleW += (tgtScaleW - this.smooth.scaleW) * lerp;
+    this.smooth.scaleL += (tgtScaleL - this.smooth.scaleL) * lerp;
+
+    this.group.scale.z = this.smooth.scaleW;
+    this.gateMesh.scale.x = this.smooth.scaleL;
+    this.gateCap.scale.x = this.smooth.scaleL;
+    this.oxideMesh.scale.x = this.smooth.scaleL;
 
     // Update substrate & diffusion tints smoothly between NMOS and PMOS
     this.substrateMat.color.lerpColors(

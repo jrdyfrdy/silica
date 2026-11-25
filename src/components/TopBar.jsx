@@ -1,6 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
-import { Scissors, Share2, SlidersHorizontal, RotateCcw, Check } from 'lucide-react';
-import { CHAPTERS } from '../data/chapters';
+import {
+  Scissors,
+  Share2,
+  SlidersHorizontal,
+  RotateCcw,
+  Check,
+  BookOpen,
+  Code2,
+} from 'lucide-react';
+import { WORKBENCHES } from '../data/chapters';
 
 const QUALITY_OPTIONS = [
   { id: 'balanced', name: 'Balanced', desc: 'Crisp PBR · Fast on laptops' },
@@ -11,7 +19,14 @@ const QUALITY_OPTIONS = [
 export function TopBar({
   chapter,
   onSelectChapter,
-  completedChapters,
+  completedWorkbenches,
+  activeDay,
+  completedLabCount,
+  totalLabCount,
+  curriculumOpen,
+  onToggleCurriculum,
+  edaOpen,
+  onToggleEda,
   sliceEnabled,
   onToggleSlice,
   onShare,
@@ -42,7 +57,7 @@ export function TopBar({
           type="button"
           className="brand-mark glass-surface"
           onClick={onResetCamera}
-          title="Reset camera angle"
+          title="Reset camera angle (R)"
         >
           <span className="brand-glyph" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -61,23 +76,40 @@ export function TopBar({
           </span>
           <span className="brand-name">SILICA</span>
         </button>
+
+        <button
+          id="btn-toggle-curriculum"
+          type="button"
+          className={`util-btn glass-surface ${curriculumOpen ? 'is-active' : ''}`}
+          onClick={onToggleCurriculum}
+          title="Open 14-Day SkyWater 130nm Curriculum"
+        >
+          <BookOpen size={14} strokeWidth={1.9} />
+          <span className="mono" style={{ fontSize: 11.5 }}>
+            Day {String(activeDay).padStart(2, '0')}
+          </span>
+          <span className="util-sub-pill mono">
+            {completedLabCount}/{totalLabCount}
+          </span>
+        </button>
       </div>
 
-      <nav className="chapter-nav glass-surface" aria-label="Learning chapters">
-        {CHAPTERS.map((ch) => {
-          const isActive = ch.id === chapter;
-          const isDone = completedChapters.has(ch.id);
+      <nav className="chapter-nav glass-surface" aria-label="VLSI workbenches">
+        {WORKBENCHES.map((wb) => {
+          const isActive = wb.id === chapter;
+          const isDone = completedWorkbenches.has(wb.id);
           return (
             <button
-              key={ch.id}
-              id={`nav-chapter-${ch.id}`}
+              key={wb.id}
+              id={`nav-chapter-${wb.id}`}
               type="button"
               className={`chapter-tab ${isActive ? 'is-active' : ''}`}
-              onClick={() => onSelectChapter(ch.id)}
+              onClick={() => onSelectChapter(wb.id)}
+              title={wb.fullTitle}
             >
-              <span className="chapter-num">{ch.index}</span>
-              <span className="chapter-label">{ch.title}</span>
-              {isDone && <span className="chapter-done-dot" aria-label="Completed" />}
+              <span className="chapter-num">{wb.index}</span>
+              <span className="chapter-label">{wb.title}</span>
+              {isDone && <span className="chapter-done-dot" aria-label="Module complete" />}
             </button>
           );
         })}
@@ -85,11 +117,22 @@ export function TopBar({
 
       <div className="utility-cluster" ref={popRef}>
         <button
+          id="btn-toggle-eda"
+          type="button"
+          className={`util-btn glass-surface ${edaOpen ? 'is-active' : ''}`}
+          onClick={onToggleEda}
+          title="Industry EDA Workbench (SPICE, Verilog, OpenSTA, Magic .mag)"
+        >
+          <Code2 size={14} strokeWidth={1.9} />
+          <span className="util-label">EDA</span>
+        </button>
+
+        <button
           id="btn-toggle-slice"
           type="button"
           className={`util-btn glass-surface ${sliceEnabled ? 'is-active' : ''}`}
           onClick={onToggleSlice}
-          title="3D Cross-Section Slicer"
+          title="3D Cross-Section Slicer (S)"
         >
           <Scissors size={14} strokeWidth={1.9} />
           <span className="util-label">Slice</span>
@@ -98,12 +141,12 @@ export function TopBar({
         <button
           id="btn-share-snapshot"
           type="button"
-          className="util-btn glass-surface"
+          className="util-btn util-icon-only glass-surface"
           onClick={onShare}
-          title="Copy shareable link to this exact view"
+          title="Copy shareable snapshot link"
+          aria-label="Share snapshot"
         >
           <Share2 size={14} strokeWidth={1.9} />
-          <span className="util-label">Share</span>
         </button>
 
         <button
@@ -111,7 +154,7 @@ export function TopBar({
           type="button"
           className="util-btn util-icon-only glass-surface"
           onClick={onResetCamera}
-          title="Reset camera view"
+          title="Reset camera view (R)"
           aria-label="Reset camera view"
         >
           <RotateCcw size={14} strokeWidth={1.9} />

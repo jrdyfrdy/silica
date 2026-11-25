@@ -1,35 +1,28 @@
-import { useState } from 'react';
 import {
   CheckCircle2,
   ChevronRight,
-  HelpCircle,
+  BookOpen,
   Minimize2,
   Sparkles,
-  BookOpen,
+  Check,
+  Circle,
 } from 'lucide-react';
-import { CHAPTERS } from '../data/chapters';
+import { LABS } from '../data/curriculum';
 
 export function MissionCard({
-  chapterId,
+  activeLab,
+  specs,
+  labPassed,
   mode,
-  stepIndex,
-  stepCompleted,
-  onNextStep,
-  onNextChapter,
   collapsed,
   onToggleCollapse,
   onToggleMode,
+  onOpenDeepDive,
+  onNextLab,
 }) {
-  const [expandedWhyKey, setExpandedWhyKey] = useState(null);
-
-  const chapterIdx = CHAPTERS.findIndex((c) => c.id === chapterId);
-  const chapter = CHAPTERS[chapterIdx] || CHAPTERS[0];
-  const step = chapter.steps[Math.min(stepIndex, chapter.steps.length - 1)];
-  const isLastStep = stepIndex >= chapter.steps.length - 1;
-  const hasNextChapter = chapterIdx < CHAPTERS.length - 1;
-
-  const currentWhyKey = `${chapterId}:${stepIndex}`;
-  const showWhy = expandedWhyKey === currentWhyKey;
+  const labIndex = LABS.findIndex((l) => l.id === activeLab.id);
+  const hasNext = labIndex >= 0 && labIndex < LABS.length - 1;
+  const nextLab = hasNext ? LABS[labIndex + 1] : null;
 
   if (mode === 'sandbox' || collapsed) {
     return (
@@ -47,27 +40,31 @@ export function MissionCard({
           }}
         >
           <BookOpen size={14} strokeWidth={1.9} />
-          <span>{mode === 'sandbox' ? 'Sandbox · Guided Off' : `Guide · ${chapter.index}`}</span>
+          <span>
+            {mode === 'sandbox'
+              ? 'Sandbox · Resume Lab'
+              : `Day ${String(activeLab.day).padStart(2, '0')} · ${activeLab.title}`}
+          </span>
         </button>
       </div>
     );
   }
 
   return (
-    <aside className="mission-anchor" aria-label="Current guided step">
+    <aside className="mission-anchor" aria-label="Current engineering lab">
       <div id="mission-card" className="mission-card glass-surface">
         <div className="mission-header">
-          <div className={`mission-step-meta ${stepCompleted ? 'is-complete' : ''}`}>
-            {stepCompleted ? (
+          <div className={`mission-step-meta ${labPassed ? 'is-complete' : ''}`}>
+            {labPassed ? (
               <>
                 <CheckCircle2 size={13} strokeWidth={2.2} />
-                <span>STEP COMPLETE</span>
+                <span>SIGN-OFF PASSED</span>
               </>
             ) : (
               <>
                 <Sparkles size={12} strokeWidth={2} />
                 <span>
-                  STEP {stepIndex + 1} / {chapter.steps.length}
+                  DAY {String(activeLab.day).padStart(2, '0')} · LAB {labIndex + 1}/{LABS.length}
                 </span>
               </>
             )}
@@ -77,69 +74,49 @@ export function MissionCard({
             type="button"
             className="mission-icon-btn"
             onClick={() => onToggleCollapse(true)}
-            title="Minimize guide"
-            aria-label="Minimize guide"
+            title="Minimize lab card"
+            aria-label="Minimize lab card"
           >
             <Minimize2 size={13} />
           </button>
         </div>
 
-        <h2 className="mission-title">{step.title}</h2>
-        <p className="mission-prompt">{step.prompt}</p>
+        <h2 className="mission-title">{activeLab.title}</h2>
+        <p className="mission-prompt">{activeLab.prompt}</p>
 
-        {showWhy && <p className="mission-why">{step.why}</p>}
+        {/* Crisp Live Sign-Off Spec Chips */}
+        <div className="spec-list">
+          {specs.map((sp, i) => (
+            <div key={i} className={`spec-chip mono ${sp.ok ? 'is-pass' : ''}`}>
+              {sp.ok ? <Check size={11} strokeWidth={2.6} /> : <Circle size={9} strokeWidth={2} />}
+              <span>{sp.label}</span>
+            </div>
+          ))}
+        </div>
 
         <div className="mission-footer">
-          <div className="mission-progress-dots" aria-hidden="true">
-            {chapter.steps.map((st, idx) => (
-              <span
-                key={st.id}
-                className={`progress-dot ${
-                  idx < stepIndex || (idx === stepIndex && stepCompleted)
-                    ? 'is-done'
-                    : idx === stepIndex
-                      ? 'is-current'
-                      : ''
-                }`}
-              />
-            ))}
-          </div>
+          <button
+            id="btn-open-deep-dive"
+            type="button"
+            className="text-link-btn"
+            onClick={onOpenDeepDive}
+          >
+            <BookOpen size={13} />
+            <span>Deep Dive</span>
+          </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {hasNext && (
             <button
-              id="btn-toggle-why"
+              id="btn-next-lab"
               type="button"
-              className="text-link-btn"
-              onClick={() => setExpandedWhyKey(showWhy ? null : currentWhyKey)}
+              className={`text-link-btn ${labPassed ? 'accent' : ''}`}
+              onClick={onNextLab}
+              title={`Advance to ${nextLab.title}`}
             >
-              <HelpCircle size={13} />
-              <span>{showWhy ? 'Hide' : 'Why?'}</span>
+              <span>{labPassed ? `Next · Day ${String(nextLab.day).padStart(2, '0')}` : 'Skip'}</span>
+              <ChevronRight size={13} />
             </button>
-
-            {stepCompleted && !isLastStep && (
-              <button
-                id="btn-next-step"
-                type="button"
-                className="text-link-btn accent"
-                onClick={onNextStep}
-              >
-                <span>Next</span>
-                <ChevronRight size={13} />
-              </button>
-            )}
-
-            {stepCompleted && isLastStep && hasNextChapter && (
-              <button
-                id="btn-next-chapter"
-                type="button"
-                className="text-link-btn accent"
-                onClick={onNextChapter}
-              >
-                <span>Ch {CHAPTERS[chapterIdx + 1].index}</span>
-                <ChevronRight size={13} />
-              </button>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </aside>

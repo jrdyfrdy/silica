@@ -4,12 +4,13 @@ import { analyzeMaskGrid, LAYER, MASK_COLS, MASK_ROWS } from '../engine/physics'
 import { MASK_PRESETS } from '../data/maskPresets';
 
 const LAYER_TOOLS = [
-  { id: LAYER.NWELL, label: 'N-Well', color: '#215964' },
-  { id: LAYER.PACT, label: 'P+ Act', color: '#9c5234' },
-  { id: LAYER.NACT, label: 'N+ Act', color: '#267891' },
-  { id: LAYER.POLY, label: 'Poly', color: '#8d9fb5' },
-  { id: LAYER.VIA, label: 'Via', color: '#dce6f2' },
-  { id: LAYER.METAL1, label: 'Metal 1', color: '#e08a4b' },
+  { id: LAYER.NWELL, label: 'nwell', color: '#215964' },
+  { id: LAYER.TAP, label: 'Tap', color: '#3ec99a' },
+  { id: LAYER.PACT, label: 'pdiff', color: '#9c5234' },
+  { id: LAYER.NACT, label: 'ndiff', color: '#267891' },
+  { id: LAYER.POLY, label: 'poly', color: '#8d9fb5' },
+  { id: LAYER.VIA, label: 'licon', color: '#dce6f2' },
+  { id: LAYER.METAL1, label: 'met1', color: '#e08a4b' },
   { id: 0, label: 'Erase', color: 'transparent', isEraser: true },
 ];
 
@@ -21,10 +22,10 @@ export function MaskEditorDrawer({
   onChangeGrid,
   onClose,
 }) {
-  const [activeTool, setActiveTool] = useState(LAYER.POLY);
+  const [activeTool, setActiveTool] = useState(LAYER.TAP);
   const [painting, setPainting] = useState(false);
 
-  const analysis = useMemo(() => analyzeMaskGrid(grid), [grid]);
+  const analysis = useMemo(() => analyzeMaskGrid(grid, presetId), [grid, presetId]);
 
   if (!open) return null;
 
@@ -46,12 +47,15 @@ export function MaskEditorDrawer({
     <aside
       id="mask-editor-drawer"
       className="mask-drawer glass-surface"
-      aria-label="VLSI mask layout editor"
+      aria-label="SkyWater 130nm mask layout editor"
       onPointerUp={() => setPainting(false)}
       onPointerLeave={() => setPainting(false)}
     >
       <div className="drawer-header">
-        <span className="drawer-title">Silicon Mask Layout</span>
+        <div>
+          <div className="drawer-kicker">sky130A · 150 nm pitch</div>
+          <span className="drawer-title">Silicon Mask Layout</span>
+        </div>
         <button
           id="btn-close-mask-editor"
           type="button"
@@ -63,7 +67,7 @@ export function MaskEditorDrawer({
         </button>
       </div>
 
-      <div className="preset-strip" role="group" aria-label="Layout presets">
+      <div className="preset-strip" style={{ gridTemplateColumns: 'repeat(5, 1fr)' }} role="group" aria-label="Layout presets">
         {MASK_PRESETS.map((p) => (
           <button
             key={p.id}
@@ -77,7 +81,7 @@ export function MaskEditorDrawer({
         ))}
       </div>
 
-      <div className="layer-palette" role="group" aria-label="Silicon mask layers">
+      <div className="layer-palette" role="group" aria-label="SkyWater 130nm layers">
         {LAYER_TOOLS.map((tool) => (
           <button
             key={tool.label}
@@ -96,7 +100,7 @@ export function MaskEditorDrawer({
         ))}
       </div>
 
-      <div className="mask-grid" role="grid" aria-label="14 by 10 mask layout grid">
+      <div className="mask-grid" role="grid" aria-label="14 by 10 sky130 mask grid">
         {Array.from({ length: MASK_ROWS * MASK_COLS }).map((_, idx) => {
           const r = Math.floor(idx / MASK_COLS);
           const c = idx % MASK_COLS;
@@ -124,6 +128,9 @@ export function MaskEditorDrawer({
               {(v & LAYER.NACT) !== 0 && (
                 <span className="mask-layer-fill" style={{ background: 'rgba(42, 146, 174, 0.72)' }} />
               )}
+              {(v & LAYER.TAP) !== 0 && (
+                <span className="mask-layer-fill" style={{ background: 'rgba(62, 201, 154, 0.78)' }} />
+              )}
               {(v & LAYER.POLY) !== 0 && <span className="mask-layer-poly" />}
               {(v & LAYER.METAL1) !== 0 && <span className="mask-layer-metal" />}
               {(v & LAYER.VIA) !== 0 && <span className="mask-layer-via" />}
@@ -135,21 +142,30 @@ export function MaskEditorDrawer({
 
       <div className="mask-footer">
         <span className="mono">
-          {analysis.pmosCount} PMOS · {analysis.nmosCount} NMOS
+          {analysis.pmosCount}P · {analysis.nmosCount}N
         </span>
 
-        {analysis.drcClean ? (
-          <span className="drc-badge clean">
-            <CheckCircle2 size={12} />
-            DRC Clean
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {analysis.drcClean ? (
+            <span className="drc-badge clean">
+              <CheckCircle2 size={12} />
+              DRC Clean
+            </span>
+          ) : (
+            <span className="drc-badge warn" title={analysis.drcIssues[0]?.message}>
+              <AlertTriangle size={12} />
+              {analysis.drcIssues[0]?.code} ({analysis.drcIssues.length})
+            </span>
+          )}
+          <span className={`drc-badge ${analysis.lvs.match ? 'clean' : 'warn'}`}>
+            {analysis.lvs.match ? 'LVS OK' : 'LVS'}
           </span>
-        ) : (
-          <span className="drc-badge warn" title={analysis.drcIssues[0]?.message}>
-            <AlertTriangle size={12} />
-            {analysis.drcIssues.length} DRC {analysis.drcIssues.length === 1 ? 'Note' : 'Notes'}
-          </span>
-        )}
+        </div>
       </div>
+
+      {!analysis.drcClean && (
+        <div className="mask-drc-hint">{analysis.drcIssues[0]?.message}</div>
+      )}
     </aside>
   );
 }

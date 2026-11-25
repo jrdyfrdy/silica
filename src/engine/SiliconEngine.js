@@ -15,6 +15,8 @@ import {
 import { MosfetScene } from './scenes/MosfetScene';
 import { CmosScene } from './scenes/CmosScene';
 import { FabScene } from './scenes/FabScene';
+import { RtlScene } from './scenes/RtlScene';
+import { TimingScene } from './scenes/TimingScene';
 import { DieScene } from './scenes/DieScene';
 
 const OpticalFinishShader = {
@@ -397,6 +399,10 @@ export class SiliconEngine {
       instance = new CmosScene(this.materials, this.clippingPlanes, this.quality);
     } else if (chapterId === 'fab') {
       instance = new FabScene(this.materials, this.clippingPlanes, this.quality);
+    } else if (chapterId === 'rtl') {
+      instance = new RtlScene(this.materials, this.clippingPlanes, this.quality);
+    } else if (chapterId === 'timing') {
+      instance = new TimingScene(this.materials, this.clippingPlanes, this.quality);
     } else {
       instance = new DieScene(this.materials, this.clippingPlanes, this.quality);
     }
@@ -515,6 +521,10 @@ export class SiliconEngine {
       active.setState(appState.cmos);
     } else if (this.activeChapter === 'fab') {
       active.setState(appState.fab);
+    } else if (this.activeChapter === 'rtl') {
+      active.setState(appState.rtl);
+    } else if (this.activeChapter === 'timing') {
+      active.setState(appState.timing);
     } else if (this.activeChapter === 'die') {
       active.setState(appState.die);
     }
