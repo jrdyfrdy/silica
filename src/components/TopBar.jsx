@@ -1,0 +1,162 @@
+import { useState, useRef, useEffect } from 'react';
+import { Scissors, Share2, SlidersHorizontal, RotateCcw, Check } from 'lucide-react';
+import { CHAPTERS } from '../data/chapters';
+
+const QUALITY_OPTIONS = [
+  { id: 'balanced', name: 'Balanced', desc: 'Crisp PBR · Fast on laptops' },
+  { id: 'high', name: 'High', desc: 'HDR Bloom · 1.65x DPR' },
+  { id: 'ultra', name: 'Ultra', desc: '4x MSAA · Optical Finish · Max Particles' },
+];
+
+export function TopBar({
+  chapter,
+  onSelectChapter,
+  completedChapters,
+  sliceEnabled,
+  onToggleSlice,
+  onShare,
+  onResetCamera,
+  quality,
+  onChangeQuality,
+  fps,
+}) {
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const popRef = useRef(null);
+
+  useEffect(() => {
+    if (!qualityOpen) return;
+    const handleOutside = (e) => {
+      if (popRef.current && !popRef.current.contains(e.target)) {
+        setQualityOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    return () => window.removeEventListener('pointerdown', handleOutside);
+  }, [qualityOpen]);
+
+  return (
+    <header className="top-bar" aria-label="SILICA navigation">
+      <div className="brand-cluster">
+        <button
+          id="btn-brand-reset"
+          type="button"
+          className="brand-mark glass-surface"
+          onClick={onResetCamera}
+          title="Reset camera angle"
+        >
+          <span className="brand-glyph" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="4" stroke="#e08a4b" strokeWidth="1.8" />
+              <rect
+                x="7.5"
+                y="7.5"
+                width="9"
+                height="9"
+                rx="1.8"
+                stroke="#4fd1e5"
+                strokeWidth="1.8"
+              />
+              <circle cx="12" cy="12" r="1.8" fill="#eef3f8" />
+            </svg>
+          </span>
+          <span className="brand-name">SILICA</span>
+        </button>
+      </div>
+
+      <nav className="chapter-nav glass-surface" aria-label="Learning chapters">
+        {CHAPTERS.map((ch) => {
+          const isActive = ch.id === chapter;
+          const isDone = completedChapters.has(ch.id);
+          return (
+            <button
+              key={ch.id}
+              id={`nav-chapter-${ch.id}`}
+              type="button"
+              className={`chapter-tab ${isActive ? 'is-active' : ''}`}
+              onClick={() => onSelectChapter(ch.id)}
+            >
+              <span className="chapter-num">{ch.index}</span>
+              <span className="chapter-label">{ch.title}</span>
+              {isDone && <span className="chapter-done-dot" aria-label="Completed" />}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="utility-cluster" ref={popRef}>
+        <button
+          id="btn-toggle-slice"
+          type="button"
+          className={`util-btn glass-surface ${sliceEnabled ? 'is-active' : ''}`}
+          onClick={onToggleSlice}
+          title="3D Cross-Section Slicer"
+        >
+          <Scissors size={14} strokeWidth={1.9} />
+          <span className="util-label">Slice</span>
+        </button>
+
+        <button
+          id="btn-share-snapshot"
+          type="button"
+          className="util-btn glass-surface"
+          onClick={onShare}
+          title="Copy shareable link to this exact view"
+        >
+          <Share2 size={14} strokeWidth={1.9} />
+          <span className="util-label">Share</span>
+        </button>
+
+        <button
+          id="btn-reset-view"
+          type="button"
+          className="util-btn util-icon-only glass-surface"
+          onClick={onResetCamera}
+          title="Reset camera view"
+          aria-label="Reset camera view"
+        >
+          <RotateCcw size={14} strokeWidth={1.9} />
+        </button>
+
+        <button
+          id="btn-graphics-menu"
+          type="button"
+          className={`util-btn glass-surface ${qualityOpen ? 'is-active' : ''}`}
+          onClick={() => setQualityOpen((v) => !v)}
+          title="Graphics quality settings"
+        >
+          <SlidersHorizontal size={14} strokeWidth={1.9} />
+          <span className="util-label" style={{ textTransform: 'capitalize' }}>
+            {quality}
+          </span>
+        </button>
+
+        {qualityOpen && (
+          <div id="quality-popover" className="quality-popover glass-surface" role="menu">
+            <div className="quality-head">
+              <span className="quality-title">Graphics Engine</span>
+              <span className="fps-chip">{fps} FPS</span>
+            </div>
+            {QUALITY_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                id={`btn-quality-${opt.id}`}
+                type="button"
+                className={`quality-option ${quality === opt.id ? 'is-active' : ''}`}
+                onClick={() => {
+                  onChangeQuality(opt.id);
+                  setQualityOpen(false);
+                }}
+              >
+                <div>
+                  <div className="quality-opt-name">{opt.name}</div>
+                  <div className="quality-opt-desc">{opt.desc}</div>
+                </div>
+                {quality === opt.id && <Check size={14} color="#4fd1e5" strokeWidth={2.4} />}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
