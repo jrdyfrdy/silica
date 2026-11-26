@@ -18,9 +18,12 @@ import { EdaWorkbenchDrawer } from './components/EdaWorkbenchDrawer';
 import { DeepDiveModal } from './components/DeepDiveModal';
 import { PrecisionInstruments } from './components/PrecisionInstruments';
 import { InspectorPopover } from './components/InspectorPopover';
+import { OnboardingTour } from './components/OnboardingTour';
+import { BeginnerGuideModal } from './components/BeginnerGuideModal';
 
 const STORAGE_KEY = 'silica_sky130_bootcamp_v3';
 const LEGACY_STORAGE_KEY = 'silica_sky130_bootcamp_v2';
+const ONBOARDING_KEY = 'silica_onboarding_v1';
 
 const SUBDOCK_LABS = new Set([
   'd2-l1',
@@ -38,6 +41,35 @@ const SUBDOCK_LABS = new Set([
 ]);
 
 const WORKBENCH_IDS = ['mosfet', 'cmos', 'fab', 'rtl', 'timing', 'sram', 'die'];
+
+function loadOnboardingPrefs() {
+  try {
+    const raw = localStorage.getItem(ONBOARDING_KEY);
+    if (!raw) {
+      return {
+        tourCompleted: false,
+        autoWorkbenchIntros: true,
+        seenWorkbenches: ['mosfet'],
+      };
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      tourCompleted: Boolean(parsed.tourCompleted),
+      autoWorkbenchIntros: parsed.autoWorkbenchIntros !== false,
+      seenWorkbenches: Array.isArray(parsed.seenWorkbenches) ? parsed.seenWorkbenches : ['mosfet'],
+    };
+  } catch {
+    return { tourCompleted: false, autoWorkbenchIntros: true, seenWorkbenches: ['mosfet'] };
+  }
+}
+
+function saveOnboardingPrefs(prefs) {
+  try {
+    localStorage.setItem(ONBOARDING_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadSavedProgress() {
   try {
@@ -200,6 +232,19 @@ export default function App() {
   const [inspectData, setInspectData] = useState(null);
   const [toastMsg, setToastMsg] = useState('');
 
+  // Zero-knowledge beginner onboarding tour & per-workbench plain-English primer state
+  const [onboardingPrefs, setOnboardingPrefs] = useState(() => loadOnboardingPrefs());
+  const [tourActive, setTourActive] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpTab, setHelpTab] = useState('workbench'); // 'workbench' | 'glossary'
+  const [helpIsAutoWelcome, setHelpIsAutoWelcome] = useState(false);
+
+  const onboardingRef = useRef(onboardingPrefs);
+  useEffect(() => {
+    onboardingRef.current = onboardingPrefs;
+  }, [onboardingPrefs]);
+
   const mountRef = useRef(null);
   const engineRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -359,9 +404,48 @@ export default function App() {
     [evaluateLabSignOff]
   );
 
+  // Gentle 1-time plain-English welcome card when a beginner first enters a new workbench
+  const maybeShowWorkbenchWelcome = useCallback((chapterId) => {
+    const prefs = onboardingRef.current;
+    if (!prefs.autoWorkbenchIntros) return;
+    if (prefs.seenWorkbenches.includes(chapterId)) return;
+    const nextPrefs = {
+      ...prefs,
+      seenWorkbenches: [...prefs.seenWorkbenches, chapterId],
+    };
+    onboardingRef.current = nextPrefs;
+    setOnboardingPrefs(nextPrefs);
+    saveOnboardingPrefs(nextPrefs);
+    setActiveDrawer(null);
+    setProbeOpen(false);
+    setDeepDiveOpen(false);
+    setHelpTab('workbench');
+    setHelpIsAutoWelcome(true);
+    setHelpOpen(true);
+  }, []);
+
+  const handleOpenHelp = useCallback((requestedTab = 'workbench') => {
+    setInspectData(null);
+    setActiveDrawer(null);
+    setProbeOpen(false);
+    setDeepDiveOpen(false);
+    setHelpTab(requestedTab);
+    setHelpIsAutoWelcome(false);
+    setHelpOpen(true);
+  }, []);
+
+  const handleToggleAutoIntros = useCallback((enabled) => {
+    setOnboardingPrefs((prev) => {
+      const next = { ...prev, autoWorkbenchIntros: enabled };
+      onboardingRef.current = next;
+      saveOnboardingPrefs(next);
+      return next;
+    });
+  }, []);
+
   // Jump cleanly into any of the 42 Career Academy Labs (auto-loads scenario + minimizes clutter)
   const handleSelectLab = useCallback(
-    (labId) => {
+    (labId, { suppressWelcome = false } = {}) => {
       const lab = getLabById(labId);
       setInspectData(null);
       setFabPlaying(false);
@@ -391,8 +475,12 @@ export default function App() {
         saveProgress(completedLabIds, lab.id);
         return next;
       });
+
+      if (!suppressWelcome) {
+        maybeShowWorkbenchWelcome(lab.workbench);
+      }
     },
-    [activeDrawer, completedLabIds]
+    [activeDrawer, completedLabIds, maybeShowWorkbenchWelcome]
   );
 
   // Switch top-level workbench pill cleanly
@@ -414,9 +502,58 @@ export default function App() {
           activeLabId: prev.mode === 'guided' ? targetLab.id : prev.activeLabId,
         };
       });
+      if (!tourActive) {
+        maybeShowWorkbenchWelcome(chapterId);
+      }
     },
-    [activeDrawer]
+    [activeDrawer, tourActive, maybeShowWorkbenchWelcome]
   );
+
+  // Launch step-by-step interactive UI + Microchip orientation tour on Day 01 Device workbench
+  const handleStartTour = useCallback(() => {
+    setShowIntro(false);
+    setInspectData(null);
+    setActiveDrawer(null);
+    setProbeOpen(false);
+    setDeepDiveOpen(false);
+    setHelpOpen(false);
+    setGuideCollapsed(false);
+    setSizingExpanded(false);
+    handleSelectLab('d1-l1', { suppressWelcome: true });
+    setTourStep(0);
+    setTourActive(true);
+    engineRef.current?.resetCamera();
+  }, [handleSelectLab]);
+
+  const handleFinishTour = useCallback(
+    (skipped = false) => {
+      setTourActive(false);
+      setOnboardingPrefs((prev) => {
+        const next = { ...prev, tourCompleted: true };
+        onboardingRef.current = next;
+        saveOnboardingPrefs(next);
+        return next;
+      });
+      // Reset Day 01 Lab 1 cleanly so user gets to perform the very first switch-on themselves!
+      handleSelectLab('d1-l1', { suppressWelcome: true });
+      if (!skipped) {
+        triggerToast('Tour complete — slide Gate Voltage above 0.85 V to turn on your first transistor!');
+      }
+    },
+    [handleSelectLab, triggerToast]
+  );
+
+  const handleTryTourMosfetDemo = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      mosfet: {
+        ...prev.mosfet,
+        polarity: 'nmos',
+        vGate: prev.mosfet.vGate >= 0.9 ? 0.2 : 1.45,
+        vDrain: 1.2,
+      },
+    }));
+  }, []);
 
   const handleNextLab = useCallback(() => {
     const idx = LABS.findIndex((l) => l.id === state.activeLabId);
@@ -429,6 +566,7 @@ export default function App() {
   const toggleDrawer = useCallback(
     (name) => {
       setInspectData(null);
+      setHelpOpen(false);
       setActiveDrawer((cur) => {
         const next = cur === name ? null : name;
         if (next) setProbeOpen(false);
@@ -448,6 +586,7 @@ export default function App() {
   // Toggle Precision Instruments oscilloscope (strictly mutually exclusive with drawers)
   const handleToggleProbe = useCallback(() => {
     setInspectData(null);
+    setHelpOpen(false);
     setProbeOpen((cur) => {
       const next = !cur;
       if (next) {
@@ -567,9 +706,9 @@ export default function App() {
     }
   }, [state, triggerToast]);
 
-  // Tactile keyboard shortcuts (1-7 workbenches, W instruments, S slice, R reset, E EDA, C curriculum, Esc close)
+  // Tactile keyboard shortcuts (1-7 workbenches, W scope, S slice, R reset, E EDA, C curriculum, ? guide, Esc close)
   useEffect(() => {
-    if (showIntro) return;
+    if (showIntro || tourActive) return;
     const onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
@@ -592,16 +731,19 @@ export default function App() {
         toggleDrawer('eda');
       } else if (e.key === 'c' || e.key === 'C') {
         toggleDrawer('curriculum');
+      } else if (e.key === '?') {
+        handleOpenHelp('workbench');
       } else if (e.key === 'Escape') {
         setInspectData(null);
         setActiveDrawer(null);
         setDeepDiveOpen(false);
+        setHelpOpen(false);
         setProbeOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showIntro, handleSelectChapter, toggleDrawer, handleToggleProbe]);
+  }, [showIntro, tourActive, handleSelectChapter, toggleDrawer, handleToggleProbe, handleOpenHelp]);
 
   return (
     <main className="app-shell">
@@ -613,8 +755,9 @@ export default function App() {
         visible={showIntro}
         completedCount={completedLabIds.size}
         totalCount={LABS.length}
+        onStartTour={handleStartTour}
         onStartGuided={() => {
-          handleSelectLab(state.activeLabId || 'd1-l1');
+          handleSelectLab(state.activeLabId || 'd1-l1', { suppressWelcome: true });
           setShowIntro(false);
           engineRef.current?.resetCamera();
         }}
@@ -638,6 +781,8 @@ export default function App() {
           onToggleCurriculum={() => toggleDrawer('curriculum')}
           edaOpen={activeDrawer === 'eda'}
           onToggleEda={() => toggleDrawer('eda')}
+          helpOpen={helpOpen}
+          onOpenHelp={() => handleOpenHelp('workbench')}
           sliceEnabled={state.sliceEnabled}
           onToggleSlice={() => setState((p) => ({ ...p, sliceEnabled: !p.sliceEnabled }))}
           onShare={handleShare}
@@ -665,12 +810,19 @@ export default function App() {
           </div>
         )}
 
-        {/* Whisper interaction hint (only shown when all drawers & instruments are closed) */}
-        {!showIntro && !inspectData && !toastMsg && !state.sliceEnabled && !activeDrawer && !probeOpen && (
-          <div className="hint-whisper">
-            Drag to orbit · Click any silicon layer to inspect · E for EDA · W for Oscilloscope
-          </div>
-        )}
+        {/* Whisper interaction hint (only shown when all drawers, tour & instruments are closed) */}
+        {!showIntro &&
+          !tourActive &&
+          !helpOpen &&
+          !inspectData &&
+          !toastMsg &&
+          !state.sliceEnabled &&
+          !activeDrawer &&
+          !probeOpen && (
+            <div className="hint-whisper">
+              Drag to orbit · Click any silicon layer to inspect · Press ? for Plain-English Guide &amp; Tour
+            </div>
+          )}
 
         {/* Mutual-Exclusion Left Drawer: 21-Day SkyWater 130nm Career Academy */}
         {!showIntro && (
@@ -679,7 +831,7 @@ export default function App() {
             activeLabId={state.activeLabId}
             completedLabIds={completedLabIds}
             mode={state.mode}
-            onSelectLab={handleSelectLab}
+            onSelectLab={(labId) => handleSelectLab(labId)}
             onToggleSandbox={() =>
               setState((p) => ({ ...p, mode: p.mode === 'sandbox' ? 'guided' : 'sandbox' }))
             }
@@ -687,7 +839,7 @@ export default function App() {
               const empty = new Set();
               setCompletedLabIds(empty);
               saveProgress(empty, 'd1-l1');
-              handleSelectLab('d1-l1');
+              handleSelectLab('d1-l1', { suppressWelcome: true });
               triggerToast('Academy progress reset');
             }}
             onClose={() => setActiveDrawer(null)}
@@ -744,9 +896,11 @@ export default function App() {
               setState((p) => ({ ...p, mode: nextMode }));
               setGuideCollapsed(false);
             }}
+            onOpenBeginnerGuide={() => handleOpenHelp('workbench')}
             onOpenDeepDive={() => {
               setActiveDrawer(null);
               setProbeOpen(false);
+              setHelpOpen(false);
               setDeepDiveOpen(true);
             }}
             onNextLab={handleNextLab}
@@ -798,10 +952,38 @@ export default function App() {
         </div>
       </div>
 
+      {/* Step-by-Step Zero-Knowledge Interactive Spotlight Tour */}
+      <OnboardingTour
+        active={tourActive && !showIntro}
+        stepIndex={tourStep}
+        mosfetGateV={state.mosfet.vGate}
+        onStepChange={setTourStep}
+        onTryMosfetDemo={handleTryTourMosfetDemo}
+        onComplete={() => handleFinishTour(false)}
+        onSkip={() => handleFinishTour(true)}
+      />
+
+      {/* Plain-English Workbench Primer & Searchable A-Z Glossary */}
+      <BeginnerGuideModal
+        open={helpOpen && !showIntro && !tourActive}
+        chapter={state.chapter}
+        activeTab={helpTab}
+        onTabChange={setHelpTab}
+        isAutoWelcome={helpIsAutoWelcome}
+        autoWorkbenchIntros={onboardingPrefs.autoWorkbenchIntros}
+        onToggleAutoIntros={handleToggleAutoIntros}
+        onStartTour={handleStartTour}
+        onClose={() => setHelpOpen(false)}
+      />
+
       {/* On-Demand Concept Deep-Dive Reading Modal */}
       <DeepDiveModal
         open={deepDiveOpen}
         lab={activeLab}
+        onOpenGlossary={() => {
+          setDeepDiveOpen(false);
+          handleOpenHelp('glossary');
+        }}
         onClose={() => setDeepDiveOpen(false)}
       />
 

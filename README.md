@@ -2,6 +2,11 @@
 
 A production-grade, photorealistic WebGL VLSI workbench and **21-day, 42-lab full-stack silicon engineering academy** built around authentic **SkyWater 130nm (`sky130A` / `sky130_fd_sc_hd`)** device physics, Union-Find netlist extraction & topological Graph LVS, live Verilog RTL synthesis with exhaustive testbench verification, OpenSTA multi-corner timing closure, a 3D **6T SRAM Bitcell** with Seevinck Butterfly SNM curves, and exportable industry EDA files — while dedicating >85% of the screen to an uncluttered, studio-lit 3D silicon stage.
 
+## Zero-Knowledge Friendly — Built for Complete Beginners Too
+- **8-Step Interactive Spotlight Tour**: Introduces microchips from sand to transistors, walks through every UI panel and control one spotlighted step at a time, and lets first-time users turn on their first 3D MOSFET live mid-tour.
+- **Per-Workbench Plain-English Primers**: Every time you visit a new workbench for the first time (or click `?` / `Explain`), a concise card explains the everyday analogy, what the 3D layers represent, and what every button & slider on screen does.
+- **Searchable 31-Term Plain-English Glossary (`?`)**: Instant A–Z lookup with everyday analogies for every term from Voltage and NMOS/PMOS to DRC/LVS, OpenSTA, Butterfly SNM, and Electromigration.
+
 ## 21-Day End-to-End Curriculum (7 Workbenches · 42 Sign-Off Labs)
 1. **Days 1–3 · `sky130` Device Physics & Short-Channel Effects** (`01 Device`): Live 3D `W/L` geometry morphing (`420–2400 nm` width, `150–600 nm` gate length), channel pinch-off, **DIBL** roll-off, thermal **subthreshold slope** (`mV/dec`), `TT / SS 100°C / FF -40°C` PVT corners, multi-curve I–V family + log-scale oscilloscope, and exportable `ngspice` `.spice` decks.
 2. **Days 4–6 · CMOS Standard Cells, Noise Margins & EDP** (`02 CMOS`): Physical 3D `W_p / W_n` sizing, rise/fall skew balancing, NAND vs NOR logical effort, heavy fanout upsizing, **Noise Margins (`NM_L / NM_H`)**, **Energy-Delay Product (`EDP`)**, and live RC exponential transient + `I_DD` crowbar oscilloscope.

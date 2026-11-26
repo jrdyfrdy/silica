@@ -6,6 +6,7 @@ import {
   Sparkles,
   Check,
   Circle,
+  HelpCircle,
 } from 'lucide-react';
 import { LABS } from '../data/curriculum';
 
@@ -17,6 +18,7 @@ export function MissionCard({
   collapsed,
   onToggleCollapse,
   onToggleMode,
+  onOpenBeginnerGuide,
   onOpenDeepDive,
   onNextLab,
 }) {
@@ -95,15 +97,29 @@ export function MissionCard({
         </div>
 
         <div className="mission-footer">
-          <button
-            id="btn-open-deep-dive"
-            type="button"
-            className="text-link-btn"
-            onClick={onOpenDeepDive}
-          >
-            <BookOpen size={13} />
-            <span>Deep Dive</span>
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+            <button
+              id="btn-open-beginner-guide"
+              type="button"
+              className="text-link-btn"
+              onClick={onOpenBeginnerGuide}
+              title="Plain-English explanation of this screen, its controls, and key terms"
+            >
+              <HelpCircle size={13} />
+              <span>Explain</span>
+            </button>
+
+            <button
+              id="btn-open-deep-dive"
+              type="button"
+              className="text-link-btn"
+              onClick={onOpenDeepDive}
+              title="Read the physics intuition, equations, and industry story"
+            >
+              <BookOpen size={13} />
+              <span>Deep Dive</span>
+            </button>
+          </div>
 
           {hasNext && (
             <button

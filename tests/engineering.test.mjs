@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { WORKBENCHES } from '../src/data/chapters.js';
 import { LABS, MODULES } from '../src/data/curriculum.js';
+import { GLOSSARY_TERMS, TOUR_STEPS, WORKBENCH_GUIDES } from '../src/data/beginnerGuide.js';
 import {
   createBlankMask,
   createInverterMask,
@@ -351,6 +352,25 @@ test('URL Snapshot v3 roundtrip preserves all 7 workbenches including SRAM, Jitt
   assert.equal(decoded.sram.corner, 'ss');
   assert.equal(decoded.fab.grid.length, 140);
   assert.deepEqual(decoded.cameraPose.pos, [4.2, 3.8, 5.1]);
+});
+
+/* ==================== 10. ZERO-KNOWLEDGE BEGINNER ONBOARDING & GLOSSARY ==================== */
+test('Beginner Onboarding: 8 interactive tour steps, all 7 workbench guides & 30+ glossary terms', () => {
+  assert.equal(TOUR_STEPS.length, 8);
+  for (const s of TOUR_STEPS) {
+    assert.ok(s.id && s.title && s.body && s.tip);
+  }
+  for (const wb of WORKBENCHES) {
+    const g = WORKBENCH_GUIDES[wb.id];
+    assert.ok(g, `Missing WORKBENCH_GUIDES entry for ${wb.id}`);
+    assert.ok(g.headline && g.everydayAnalogy);
+    assert.ok(Array.isArray(g.whatYouSee) && g.whatYouSee.length >= 3);
+    assert.ok(Array.isArray(g.uiControls) && g.uiControls.length >= 3);
+  }
+  assert.ok(GLOSSARY_TERMS.length >= 30);
+  for (const t of GLOSSARY_TERMS) {
+    assert.ok(t.term && t.short && t.category && t.plain && t.analogy);
+  }
 });
 
 if (process.exitCode) {

@@ -1,5 +1,6 @@
-import { X, Terminal, Copy, Check } from 'lucide-react';
+import { X, Terminal, Copy, Check, Lightbulb, HelpCircle } from 'lucide-react';
 import { useState } from 'react';
+import { WORKBENCH_GUIDES } from '../data/beginnerGuide';
 
 function renderInlineCode(text) {
   const parts = String(text).split(/(`[^`]+`)/g);
@@ -14,11 +15,12 @@ function renderInlineCode(text) {
   );
 }
 
-export function DeepDiveModal({ open, lab, onClose }) {
+export function DeepDiveModal({ open, lab, onOpenGlossary, onClose }) {
   const [copied, setCopied] = useState(false);
 
   if (!open || !lab || !lab.deepDive) return null;
   const dd = lab.deepDive;
+  const primer = WORKBENCH_GUIDES[lab.workbench];
 
   const handleCopyCmd = async () => {
     try {
@@ -62,6 +64,16 @@ export function DeepDiveModal({ open, lab, onClose }) {
           </button>
         </div>
 
+        {primer && (
+          <div className="guide-analogy-box" style={{ marginBottom: 14 }}>
+            <div className="guide-sec-label">
+              <Lightbulb size={12} color="#e08a4b" />
+              <span>Start Here · Plain-English Analogy</span>
+            </div>
+            <p className="guide-analogy-text">{primer.everydayAnalogy}</p>
+          </div>
+        )}
+
         <p className="deep-dive-body">{renderInlineCode(dd.concept)}</p>
 
         <div className="deep-dive-eq mono">{dd.equation}</div>
@@ -76,10 +88,23 @@ export function DeepDiveModal({ open, lab, onClose }) {
             <span className="deep-dive-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Terminal size={12} /> Real EDA Tool Command
             </span>
-            <button type="button" className="text-link-btn" onClick={handleCopyCmd}>
-              {copied ? <Check size={12} color="#3ec99a" /> : <Copy size={12} />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
-            </button>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {onOpenGlossary && (
+                <button
+                  id="btn-deepdive-glossary"
+                  type="button"
+                  className="text-link-btn"
+                  onClick={onOpenGlossary}
+                >
+                  <HelpCircle size={12} />
+                  <span>Glossary</span>
+                </button>
+              )}
+              <button type="button" className="text-link-btn" onClick={handleCopyCmd}>
+                {copied ? <Check size={12} color="#3ec99a" /> : <Copy size={12} />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
           </div>
           <code className="mono">{dd.edaCommand}</code>
         </div>

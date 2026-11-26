@@ -160,7 +160,7 @@ button {
 }
 
 .intro-content {
-  max-width: 470px;
+  max-width: 548px;
   pointer-events: auto;
   animation: fadeSlideUp 0.8s var(--ease-out) both;
 }
@@ -428,7 +428,7 @@ button {
 .mission-card {
   border-radius: var(--radius-lg);
   padding: 13px 15px;
-  width: 268px;
+  width: 288px;
   animation: fadeSlideUp 0.35s var(--ease-out);
 }
 
@@ -527,12 +527,13 @@ button {
 .text-link-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
-  padding: 4px 8px;
+  padding: 4px 6px;
   border-radius: var(--radius-sm);
+  white-space: nowrap;
   transition: color 0.18s ease, background-color 0.18s ease;
 }
 
@@ -1828,6 +1829,371 @@ button {
   bottom: auto;
   margin-bottom: 0 !important;
   z-index: 20;
+}
+
+/* ---------- SILICA v3.1: Zero-Knowledge Interactive Onboarding Tour & Beginner Guide ---------- */
+
+.intro-reassure {
+  margin-top: 16px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  max-width: 400px;
+}
+
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  pointer-events: none;
+}
+
+.tour-spotlight-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  animation: fadeIn 0.22s ease;
+}
+
+.tour-stage-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 58% 54% at 50% 44%,
+    rgba(6, 9, 14, 0) 0%,
+    rgba(6, 9, 14, 0.36) 72%,
+    rgba(6, 9, 14, 0.68) 100%
+  );
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 40;
+  pointer-events: auto;
+  padding: 18px 20px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(79, 209, 229, 0.26);
+  background:
+    linear-gradient(180deg, rgba(79, 209, 229, 0.05) 0%, rgba(255, 255, 255, 0) 42%),
+    var(--surface-glass-strong);
+  transition: left 0.28s var(--ease-out), top 0.28s var(--ease-out), bottom 0.28s var(--ease-out);
+  animation: popIn 0.22s var(--ease-out);
+}
+
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tour-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-silicon);
+}
+
+.tour-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin-bottom: 7px;
+}
+
+.tour-body {
+  font-size: 13.2px;
+  line-height: 1.56;
+  color: var(--text-secondary);
+  margin-bottom: 11px;
+}
+
+.tour-demo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-silicon-soft);
+  border: 1px solid rgba(79, 209, 229, 0.42);
+  color: var(--accent-silicon);
+  font-size: 12.2px;
+  font-weight: 600;
+  margin-bottom: 11px;
+  transition: background-color 0.18s ease, transform 0.15s ease;
+}
+
+.tour-demo-btn:hover {
+  background: rgba(79, 209, 229, 0.22);
+  transform: translateY(-1px);
+}
+
+.tour-demo-btn.is-on {
+  background: var(--accent-jade-soft);
+  border-color: rgba(62, 201, 154, 0.42);
+  color: var(--accent-jade);
+}
+
+.tour-tip {
+  font-size: 11.8px;
+  line-height: 1.48;
+  color: var(--text-muted);
+  padding-top: 9px;
+  border-top: 1px solid var(--hairline);
+  margin-bottom: 13px;
+}
+
+.tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tour-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: width 0.22s var(--ease-out), background-color 0.22s ease;
+}
+
+.tour-dot.is-done {
+  background: var(--accent-jade);
+}
+
+.tour-dot.is-active {
+  width: 18px;
+  background: var(--accent-silicon);
+}
+
+.tour-nav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour-next-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--text-primary);
+  color: #0b0e13;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.tour-next-btn:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* Beginner Guide & Plain-English Glossary Modal */
+.guide-modal-card {
+  width: min(620px, 100%);
+  max-height: min(82dvh, 720px);
+  border-radius: 20px;
+  padding: 20px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  animation: popIn 0.22s var(--ease-out);
+}
+
+.guide-tab-bar {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.guide-modal-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.guide-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.guide-analogy-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(224, 138, 75, 0.08);
+  border: 1px solid rgba(224, 138, 75, 0.22);
+}
+
+.guide-sec-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-bottom: 7px;
+}
+
+.guide-analogy-text {
+  font-size: 13.3px;
+  line-height: 1.58;
+  color: var(--text-primary);
+}
+
+.guide-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guide-item-row {
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid var(--hairline);
+}
+
+.guide-item-title {
+  font-size: 12.2px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.guide-item-desc {
+  font-size: 12.3px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.guide-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding-top: 4px;
+}
+
+.guide-checkbox-row input {
+  accent-color: var(--accent-silicon);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+
+.glossary-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.glossary-search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.glossary-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px 0 34px;
+  border-radius: var(--radius-pill);
+  background: rgba(7, 10, 15, 0.72);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text-primary);
+  font-size: 12.8px;
+  outline: none;
+}
+
+.glossary-search-input:focus {
+  border-color: rgba(79, 209, 229, 0.48);
+}
+
+.glossary-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.glossary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.glossary-card {
+  padding: 11px 13px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline);
+}
+
+.glossary-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+
+.glossary-term {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.glossary-short {
+  font-size: 10.5px;
+  color: var(--accent-copper);
+}
+
+.glossary-plain {
+  font-size: 12.6px;
+  line-height: 1.54;
+  color: var(--text-secondary);
+  margin-bottom: 5px;
+}
+
+.glossary-analogy {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--text-muted);
+}
+
+.glossary-analogy strong {
+  color: var(--accent-silicon);
+  font-weight: 500;
 }
 
 /* ---------- Responsive Cleanroom Breakpoints ---------- */

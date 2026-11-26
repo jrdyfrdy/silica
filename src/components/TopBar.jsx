@@ -7,6 +7,7 @@ import {
   Check,
   BookOpen,
   Code2,
+  HelpCircle,
 } from 'lucide-react';
 import { WORKBENCHES } from '../data/chapters';
 
@@ -27,6 +28,8 @@ export function TopBar({
   onToggleCurriculum,
   edaOpen,
   onToggleEda,
+  helpOpen,
+  onOpenHelp,
   sliceEnabled,
   onToggleSlice,
   onShare,
@@ -57,7 +60,7 @@ export function TopBar({
           type="button"
           className="brand-mark glass-surface"
           onClick={onResetCamera}
-          title="Reset camera angle (R)"
+          title="Re-center the 3D camera view (R)"
         >
           <span className="brand-glyph" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -82,7 +85,7 @@ export function TopBar({
           type="button"
           className={`util-btn glass-surface ${curriculumOpen ? 'is-active' : ''}`}
           onClick={onToggleCurriculum}
-          title="Open 21-Day SkyWater 130nm Curriculum (C)"
+          title="Browse all 21 days (42 step-by-step lessons) and track your progress (C)"
         >
           <BookOpen size={14} strokeWidth={1.9} />
           <span className="mono" style={{ fontSize: 11.5 }}>
@@ -105,7 +108,7 @@ export function TopBar({
               type="button"
               className={`chapter-tab ${isActive ? 'is-active' : ''}`}
               onClick={() => onSelectChapter(wb.id)}
-              title={wb.fullTitle}
+              title={`${wb.fullTitle} — ${wb.subtitle}`}
             >
               <span className="chapter-num">{wb.index}</span>
               <span className="chapter-label">{wb.title}</span>
@@ -121,7 +124,7 @@ export function TopBar({
           type="button"
           className={`util-btn glass-surface ${edaOpen ? 'is-active' : ''}`}
           onClick={onToggleEda}
-          title="Industry EDA Workbench (SPICE, Verilog, OpenSTA, Magic .mag)"
+          title="Industry Blueprints (EDA): View & export real chip factory files (.spice, .v, .mag, .sdc) (E)"
         >
           <Code2 size={14} strokeWidth={1.9} />
           <span className="util-label">EDA</span>
@@ -132,10 +135,21 @@ export function TopBar({
           type="button"
           className={`util-btn glass-surface ${sliceEnabled ? 'is-active' : ''}`}
           onClick={onToggleSlice}
-          title="3D Cross-Section Slicer (S)"
+          title="3D X-Ray Cross-Section: Cut open the chip like an MRI scan to see inside hidden layers (S)"
         >
           <Scissors size={14} strokeWidth={1.9} />
           <span className="util-label">Slice</span>
+        </button>
+
+        <button
+          id="btn-help-tour"
+          type="button"
+          className={`util-btn util-icon-only glass-surface ${helpOpen ? 'is-active' : ''}`}
+          onClick={onOpenHelp}
+          title="Beginner Guide, Plain-English Glossary & Interactive UI Tour (?)"
+          aria-label="Open Beginner Guide and Glossary"
+        >
+          <HelpCircle size={15} strokeWidth={1.9} />
         </button>
 
         <button
@@ -143,7 +157,7 @@ export function TopBar({
           type="button"
           className="util-btn util-icon-only glass-surface"
           onClick={onShare}
-          title="Copy shareable snapshot link"
+          title="Copy a shareable link of your exact circuit, settings, and 3D view"
           aria-label="Share snapshot"
         >
           <Share2 size={14} strokeWidth={1.9} />
@@ -154,7 +168,7 @@ export function TopBar({
           type="button"
           className="util-btn util-icon-only glass-surface"
           onClick={onResetCamera}
-          title="Reset camera view (R)"
+          title="Re-center 3D camera angle (R)"
           aria-label="Reset camera view"
         >
           <RotateCcw size={14} strokeWidth={1.9} />
@@ -165,7 +179,7 @@ export function TopBar({
           type="button"
           className={`util-btn glass-surface ${qualityOpen ? 'is-active' : ''}`}
           onClick={() => setQualityOpen((v) => !v)}
-          title="Graphics quality settings"
+          title="Tune 3D graphics detail (Balanced / High / Ultra) for your computer"
         >
           <SlidersHorizontal size={14} strokeWidth={1.9} />
           <span className="util-label" style={{ textTransform: 'capitalize' }}>

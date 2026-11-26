@@ -271,6 +271,7 @@ export function ControlDock({
                 type="button"
                 className={`seg-btn ${state.mosfet.polarity === 'nmos' ? 'is-active-silicon' : ''}`}
                 onClick={() => onUpdateMosfet({ polarity: 'nmos' })}
+                title="NMOS switch: turns ON when Gate Voltage is HIGH (carries negative electrons)"
               >
                 NMOS
               </button>
@@ -279,6 +280,7 @@ export function ControlDock({
                 type="button"
                 className={`seg-btn ${state.mosfet.polarity === 'pmos' ? 'is-active-copper' : ''}`}
                 onClick={() => onUpdateMosfet({ polarity: 'pmos' })}
+                title="PMOS switch: turns ON when Gate Voltage is LOW (carries positive holes)"
               >
                 PMOS
               </button>
@@ -286,7 +288,10 @@ export function ControlDock({
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-field">
+            <div
+              className="dock-field"
+              title="The electrical 'faucet handle' — raise Gate Voltage past ~0.6 V (NMOS) to open the switch"
+            >
               <div className="dock-field-head">
                 <label htmlFor="slider-vgate" className="dock-label">
                   Gate Voltage
@@ -305,7 +310,10 @@ export function ControlDock({
               />
             </div>
 
-            <div className="dock-field">
+            <div
+              className="dock-field"
+              title="The electrical pressure pulling electrons from Source across the channel to Drain"
+            >
               <div className="dock-field-head">
                 <label htmlFor="slider-vdrain" className="dock-label">
                   Drain Voltage
@@ -326,7 +334,10 @@ export function ControlDock({
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-stat">
+            <div
+              className="dock-stat"
+              title="Live Drain Current in milliamps (mA) and current operating mode (Cutoff = OFF, Linear = Resistor, Saturation = Full Flow)"
+            >
               <span className="dock-stat-value">
                 {mosfetPhysics.ids_mA < 0.01 ? '0.00' : mosfetPhysics.ids_mA.toFixed(2)} mA
               </span>
@@ -338,7 +349,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${sizingExpanded ? 'is-active' : ''}`}
               onClick={onToggleSizing}
-              title="Adjust sky130 W/L dimensions and PVT corner"
+              title="Change physical transistor size (Width W, Length L) and test Hot/Slow (SS) vs Cold/Fast (FF) silicon"
             >
               <Sliders size={13} strokeWidth={1.9} />
               <span>W/L · PVT</span>
@@ -349,7 +360,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
               onClick={onToggleProbe}
-              title="Toggle live I-V characteristic plot"
+              title="Open live I–V & Subthreshold Oscilloscope to watch current curves bend in real time (W)"
             >
               <Activity size={14} strokeWidth={1.9} />
               <span>I–V</span>

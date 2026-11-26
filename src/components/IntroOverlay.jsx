@@ -1,6 +1,13 @@
-import { ArrowRight, Compass, GraduationCap } from 'lucide-react';
+import { ArrowRight, Compass, GraduationCap, Sparkles } from 'lucide-react';
 
-export function IntroOverlay({ visible, completedCount, totalCount, onStartGuided, onStartSandbox }) {
+export function IntroOverlay({
+  visible,
+  completedCount,
+  totalCount,
+  onStartTour,
+  onStartGuided,
+  onStartSandbox,
+}) {
   const hasProgress = completedCount > 0;
 
   return (
@@ -10,31 +17,59 @@ export function IntroOverlay({ visible, completedCount, totalCount, onStartGuide
       aria-hidden={!visible}
     >
       <div className="intro-content">
-        <p className="intro-kicker">SkyWater 130nm · 21-Day Full-Stack Silicon Academy</p>
+        <p className="intro-kicker">Interactive 3D Microchip Academy · Zero Experience Needed</p>
         <h1 className="intro-title">SILICA</h1>
         <p className="intro-subtitle">
-          Master real silicon engineering from doped MOSFETs and CMOS noise margins through sky130A
-          DRC/Graph-LVS, Verilog testbenches, OpenSTA closure, 6T SRAM bitcells, and GDSII tapeout.
+          Learn how modern microchips work from scratch — explained step by step in plain English.
+          Start with a single silicon switch and build all the way to real SkyWater 130nm chip design.
         </p>
         <div className="intro-actions">
-          <button
-            id="btn-start-guided"
-            type="button"
-            className="btn-primary"
-            onClick={onStartGuided}
-          >
-            {hasProgress ? (
-              <>
+          {!hasProgress ? (
+            <>
+              <button
+                id="btn-start-tour"
+                type="button"
+                className="btn-primary"
+                onClick={onStartTour}
+              >
+                <Sparkles size={15} strokeWidth={2.2} />
+                <span>Start Guided Tour</span>
+                <ArrowRight size={15} strokeWidth={2.2} />
+              </button>
+              <button
+                id="btn-start-guided"
+                type="button"
+                className="btn-secondary"
+                onClick={onStartGuided}
+              >
+                <GraduationCap size={15} strokeWidth={1.9} />
+                <span>Skip to Day 01</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                id="btn-start-guided"
+                type="button"
+                className="btn-primary"
+                onClick={onStartGuided}
+              >
                 <GraduationCap size={16} strokeWidth={2.1} />
-                Continue Bootcamp ({completedCount}/{totalCount})
-              </>
-            ) : (
-              <>
-                Start Day 01 Bootcamp
-                <ArrowRight size={16} strokeWidth={2.2} />
-              </>
-            )}
-          </button>
+                <span>
+                  Continue Academy ({completedCount}/{totalCount})
+                </span>
+              </button>
+              <button
+                id="btn-start-tour"
+                type="button"
+                className="btn-secondary"
+                onClick={onStartTour}
+              >
+                <Sparkles size={14} strokeWidth={1.9} />
+                <span>Replay Tour</span>
+              </button>
+            </>
+          )}
           <button
             id="btn-start-sandbox"
             type="button"
@@ -42,9 +77,12 @@ export function IntroOverlay({ visible, completedCount, totalCount, onStartGuide
             onClick={onStartSandbox}
           >
             <Compass size={15} strokeWidth={1.9} />
-            Open Sandbox
+            <span>Sandbox</span>
           </button>
         </div>
+        <p className="intro-reassure">
+          New to electronics? The 1-minute interactive tour introduces every concept and screen button for you.
+        </p>
       </div>
     </div>
   );
