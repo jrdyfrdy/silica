@@ -487,11 +487,61 @@ export class SiliconEngine {
     if (active) this.flyToCamera(active.getDefaultCamera(), 0.7);
   }
 
+  setUiMode(mode) {
+    this.uiMode = mode === 'studio' ? 'studio' : 'focus';
+    for (const sc of Object.values(this.scenes)) {
+      sc.setUiMode?.(this.uiMode);
+    }
+  }
+
+  _syncActiveSceneLabels() {
+    const active = this.scenes[this.activeChapter];
+    if (active?.setLabelsVisible) {
+      active.setLabelsVisible(!this.introMode && !this._spotlightTarget);
+    }
+  }
+
   setIntroMode(active) {
     this.introMode = Boolean(active);
-    if (this.scenes.mosfet?.setLabelsVisible) {
-      this.scenes.mosfet.setLabelsVisible(!this.introMode);
+    this._syncActiveSceneLabels();
+  }
+
+  /**
+   * Project a 3D world-space coordinate [x, y, z] into viewport pixel coordinates.
+   * Returns { x, y, visible } where visible is true if in front of the camera.
+   */
+  projectWorldPoint(worldPos) {
+    if (!worldPos || worldPos.length < 3 || !this.camera || !this.renderer) {
+      return { x: 0, y: 0, visible: false };
     }
+    const v = new THREE.Vector3(worldPos[0], worldPos[1], worldPos[2]);
+    v.project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const x = (v.x * 0.5 + 0.5) * rect.width + rect.left;
+    const y = (-v.y * 0.5 + 0.5) * rect.height + rect.top;
+    const visible = v.z >= -1 && v.z <= 1;
+    return { x, y, visible };
+  }
+
+  /**
+   * Track a 3D world-space point per frame for smooth 3D Part Spotlight callouts.
+   * Only invokes callback when screen coordinates shift meaningfully (zero idle re-renders).
+   */
+  setSpotlightTarget(worldPos, onTrack) {
+    if (!worldPos || typeof onTrack !== 'function') {
+      this._spotlightTarget = null;
+      this._spotlightCb = null;
+      this._lastSpotlightScreen = null;
+      this._syncActiveSceneLabels();
+      return;
+    }
+    this._spotlightTarget = [worldPos[0], worldPos[1], worldPos[2]];
+    this._spotlightCb = onTrack;
+    this._lastSpotlightScreen = null;
+    this._syncActiveSceneLabels();
+    const initial = this.projectWorldPoint(this._spotlightTarget);
+    this._lastSpotlightScreen = initial;
+    onTrack(initial);
   }
 
   setQuality(quality) {
@@ -544,6 +594,8 @@ export class SiliconEngine {
     }
 
     const active = this._ensureScene(this.activeChapter);
+    active.setUiMode?.(this.uiMode || 'focus');
+    this._syncActiveSceneLabels();
     if (this.activeChapter === 'mosfet') {
       active.setState(appState.mosfet);
     } else if (this.activeChapter === 'cmos') {
@@ -603,6 +655,21 @@ export class SiliconEngine {
 
     this.controls.update();
 
+    // Track active 3D Part Spotlight into 2D screen coordinates only when moved >= 0.75px
+    if (this._spotlightTarget && this._spotlightCb) {
+      const proj = this.projectWorldPoint(this._spotlightTarget);
+      const prev = this._lastSpotlightScreen;
+      if (
+        !prev ||
+        prev.visible !== proj.visible ||
+        Math.abs(prev.x - proj.x) >= 0.75 ||
+        Math.abs(prev.y - proj.y) >= 0.75
+      ) {
+        this._lastSpotlightScreen = proj;
+        this._spotlightCb(proj);
+      }
+    }
+
     // Subtle slow wafer rotation for living Fresnel iridescence
     if (this.waferGroup.visible) {
       this.waferGroup.rotation.y += dt * 0.04;
@@ -611,7 +678,7 @@ export class SiliconEngine {
 
     const active = this.scenes[this.activeChapter];
     if (active) {
-      active.update(dt, this.elapsed);
+      active.update(dt, this.elapsed, this.camera);
     }
 
     if (this.composer) {

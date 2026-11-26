@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import {
   CheckCircle2,
   ChevronRight,
+  ChevronLeft,
   BookOpen,
   Minimize2,
   Sparkles,
@@ -8,14 +10,30 @@ import {
   Circle,
   HelpCircle,
   Volume2,
+  Crosshair,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { LABS } from '../data/curriculum';
+import { FRIENDLY_WORKBENCHES, SCENE_HOTSPOTS, getDiscoveryGuide } from '../data/discoveryGuides';
+
+const BEATS = [
+  { id: 0, num: '1', label: 'Understand' },
+  { id: 1, num: '2', label: 'Explore' },
+  { id: 2, num: '3', label: 'Takeaway' },
+];
 
 export function MissionCard({
+  uiMode = 'focus',
   activeLab,
   specs,
+  liveFeedbackText,
   labPassed,
   mode,
+  beat = 0,
+  onChangeBeat,
+  activeHotspotId,
+  onSelectHotspot,
   collapsed,
   onToggleCollapse,
   onToggleMode,
@@ -24,9 +42,17 @@ export function MissionCard({
   onOpenDeepDive,
   onNextLab,
 }) {
+  const [techSpecsLabId, setTechSpecsLabId] = useState(null);
+  const showTechSpecs = techSpecsLabId === activeLab.id;
+
   const labIndex = LABS.findIndex((l) => l.id === activeLab.id);
   const hasNext = labIndex >= 0 && labIndex < LABS.length - 1;
   const nextLab = hasNext ? LABS[labIndex + 1] : null;
+
+  const isFocus = uiMode === 'focus';
+  const guide = getDiscoveryGuide(activeLab);
+  const friendlyWb = FRIENDLY_WORKBENCHES[activeLab.workbench] || FRIENDLY_WORKBENCHES.mosfet;
+  const hotspots = SCENE_HOTSPOTS[activeLab.workbench] || [];
 
   if (mode === 'sandbox' || collapsed) {
     return (
@@ -46,14 +72,302 @@ export function MissionCard({
           <BookOpen size={14} strokeWidth={1.9} />
           <span>
             {mode === 'sandbox'
-              ? 'Sandbox · Resume Lab'
-              : `Day ${String(activeLab.day).padStart(2, '0')} · ${activeLab.title}`}
+              ? isFocus
+                ? 'Free Explore · Resume Guide'
+                : 'Sandbox · Resume Guided'
+              : isFocus
+                ? guide.friendlyTitle || activeLab.title
+                : `Day ${String(activeLab.day).padStart(2, '0')} · ${activeLab.title}`}
           </span>
         </button>
       </div>
     );
   }
 
+  /* ==================== CALM FOCUS MODE: UNHURRIED 3-BEAT DISCOVERY CARD ==================== */
+  if (isFocus) {
+    const speakCurrentBeat = () => {
+      if (!onSpeakLab) return;
+      if (beat === 0) {
+        onSpeakLab(`${guide.friendlyTitle}. ${guide.intuition}`, guide.friendlyTitle);
+      } else if (beat === 1) {
+        onSpeakLab(
+          `${guide.tryPrompt} ${liveFeedbackText || ''}`.trim(),
+          `Explore · ${guide.friendlyTitle}`
+        );
+      } else {
+        onSpeakLab(
+          `Key takeaway: ${guide.takeaway}`,
+          `Takeaway · ${guide.friendlyTitle}`
+        );
+      }
+    };
+
+    return (
+      <aside className="mission-anchor" aria-label="Self-paced discovery guide">
+        <div id="mission-card" className="mission-card discovery-card glass-surface">
+          {/* Calm Header: Friendly Chapter Kicker + Listen & Minimize */}
+          <div className="mission-header">
+            <span className="discovery-chapter-tag mono">
+              {friendlyWb.num} · {friendlyWb.shortName}
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+              {onSpeakLab && (
+                <button
+                  id="btn-narrate-lab"
+                  type="button"
+                  className="mission-icon-btn"
+                  onClick={speakCurrentBeat}
+                  title="Listen to this step read aloud"
+                  aria-label="Listen to this step"
+                >
+                  <Volume2 size={13} />
+                </button>
+              )}
+              <button
+                id="btn-collapse-guide"
+                type="button"
+                className="mission-icon-btn"
+                onClick={() => onToggleCollapse(true)}
+                title="Tuck guide away to view pure 3D silicon"
+                aria-label="Minimize guide"
+              >
+                <Minimize2 size={13} />
+              </button>
+            </div>
+          </div>
+
+          {/* Unhurried 3-Beat Stepper: Understand -> Explore -> Takeaway */}
+          <div className="discovery-beats" role="tablist" aria-label="Lesson pace steps">
+            {BEATS.map((b) => {
+              const isCurrent = beat === b.id;
+              const isDone = (b.id === 1 && labPassed) || beat > b.id;
+              return (
+                <button
+                  key={b.id}
+                  id={`btn-beat-${b.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isCurrent}
+                  className={`discovery-beat-tab ${isCurrent ? 'is-active' : ''} ${
+                    isDone && !isCurrent ? 'is-done' : ''
+                  }`}
+                  onClick={() => onChangeBeat?.(b.id)}
+                >
+                  <span className="discovery-beat-num mono">{b.num}</span>
+                  <span>{b.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <h2 className="mission-title">{guide.friendlyTitle || activeLab.title}</h2>
+
+          {/* BEAT 1: UNDERSTAND — Plain Intuition + Interactive 3D Part Spotlights */}
+          {beat === 0 && (
+            <div className="discovery-body">
+              <p className="mission-prompt">{guide.intuition}</p>
+
+              {hotspots.length > 0 && onSelectHotspot && (
+                <div className="hotspot-picker">
+                  <div className="hotspot-picker-label mono">
+                    <Crosshair size={11} color="#4fd1e5" />
+                    <span>Highlight a part on the 3D chip</span>
+                  </div>
+                  <div className="hotspot-chip-row">
+                    {hotspots.map((hs) => {
+                      const active = activeHotspotId === hs.id;
+                      const chipLabel = hs.shortLabel || hs.label.replace(/\s*\([^)]*\)/g, '');
+                      return (
+                        <button
+                          key={hs.id}
+                          id={`btn-hotspot-${hs.id}`}
+                          type="button"
+                          className={`hotspot-chip ${active ? 'is-active' : ''}`}
+                          onClick={() => onSelectHotspot(active ? null : hs)}
+                          title={hs.label}
+                        >
+                          {chipLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="discovery-actions">
+                <button
+                  id="btn-beat-ready"
+                  type="button"
+                  className="discovery-primary-btn"
+                  onClick={() => onChangeBeat?.(1)}
+                >
+                  <span>I&apos;m ready to try it</span>
+                  <ChevronRight size={14} strokeWidth={2.3} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* BEAT 2: EXPLORE — One Gentle Hands-On Discovery + Live Cause-and-Effect Feedback */}
+          {beat === 1 && (
+            <div className="discovery-body">
+              <p className="mission-prompt">{guide.tryPrompt}</p>
+
+              <div
+                id="discovery-live-feedback"
+                className={`discovery-live-box ${labPassed ? 'is-discovered' : ''}`}
+                role="status"
+                aria-live="polite"
+              >
+                <div className="discovery-live-head">
+                  {labPassed ? (
+                    <>
+                      <CheckCircle2 size={13} color="#3ec99a" strokeWidth={2.2} />
+                      <span className="discovery-live-status is-done">You saw it happen</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={12} color="#4fd1e5" strokeWidth={2} />
+                      <span className="discovery-live-status">Live observation</span>
+                    </>
+                  )}
+                </div>
+                <p className="discovery-live-text">{liveFeedbackText || activeLab.prompt}</p>
+                {labPassed && (
+                  <p className="discovery-linger-note">
+                    Experiment here as long as you like — move on only when you feel ready.
+                  </p>
+                )}
+              </div>
+
+              {/* Optional numbers & mid-experiment 3D part spotlight */}
+              <div className="discovery-beat2-tools">
+                <button
+                  id="btn-toggle-tech-specs"
+                  type="button"
+                  className="discovery-subtle-toggle"
+                  onClick={() =>
+                    setTechSpecsLabId((cur) => (cur === activeLab.id ? null : activeLab.id))
+                  }
+                >
+                  <span>{showTechSpecs ? 'Hide numbers' : 'Engineering numbers'}</span>
+                  {showTechSpecs ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+
+                {hotspots.length > 0 && onSelectHotspot && (
+                  <button
+                    id="btn-beat2-spotlight"
+                    type="button"
+                    className="discovery-subtle-toggle"
+                    onClick={() => onSelectHotspot(activeHotspotId ? null : hotspots[0])}
+                    title="Highlight parts right on the 3D chip"
+                  >
+                    <Crosshair size={11} color="#4fd1e5" />
+                    <span>{activeHotspotId ? 'Hide part pin' : 'Highlight a part'}</span>
+                  </button>
+                )}
+              </div>
+
+              {showTechSpecs && (
+                <div className="spec-list" style={{ marginTop: 2 }}>
+                  {specs.map((sp, i) => (
+                    <div key={i} className={`spec-chip mono ${sp.ok ? 'is-pass' : ''}`}>
+                      {sp.ok ? <Check size={11} strokeWidth={2.6} /> : <Circle size={9} strokeWidth={2} />}
+                      <span>{sp.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="discovery-footer-row">
+                <button
+                  type="button"
+                  className="text-link-btn"
+                  onClick={() => onChangeBeat?.(0)}
+                >
+                  <ChevronLeft size={13} />
+                  <span>Back</span>
+                </button>
+                <button
+                  id="btn-to-takeaway"
+                  type="button"
+                  className={`discovery-step-btn ${labPassed ? 'is-ready' : ''}`}
+                  onClick={() => onChangeBeat?.(2)}
+                >
+                  <span>{labPassed ? 'See What You Learned' : 'Peek at Takeaway'}</span>
+                  <ChevronRight size={13} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* BEAT 3: TAKEAWAY — Memorable Reflection + Optional Deep Dive + Zero-Rush Next */}
+          {beat === 2 && (
+            <div className="discovery-body">
+              <div className="discovery-takeaway-box">
+                <div className="discovery-takeaway-kicker mono">Why This Matters</div>
+                <p className="discovery-takeaway-text">{guide.takeaway}</p>
+              </div>
+
+              <p className="discovery-linger-note" style={{ marginBottom: 4 }}>
+                Explore the deeper physics below, revisit the 3D model, or continue whenever
+                curiosity strikes.
+              </p>
+
+              <div className="discovery-extra-links">
+                <button
+                  id="btn-open-deep-dive"
+                  type="button"
+                  className="text-link-btn"
+                  onClick={onOpenDeepDive}
+                  title="Read the real SkyWater 130nm physics, equations, and industry story"
+                >
+                  <BookOpen size={13} />
+                  <span>Real Physics &amp; Math</span>
+                </button>
+                <button
+                  id="btn-open-beginner-guide"
+                  type="button"
+                  className="text-link-btn"
+                  onClick={onOpenBeginnerGuide}
+                  title="Plain-English guide and A–Z glossary"
+                >
+                  <HelpCircle size={13} />
+                  <span>Guide &amp; Glossary</span>
+                </button>
+              </div>
+
+              <div className="discovery-footer-row">
+                <button
+                  type="button"
+                  className="text-link-btn"
+                  onClick={() => onChangeBeat?.(1)}
+                >
+                  <ChevronLeft size={13} />
+                  <span>Explore</span>
+                </button>
+                {hasNext && (
+                  <button
+                    id="btn-next-lab"
+                    type="button"
+                    className="discovery-primary-btn compact"
+                    onClick={onNextLab}
+                    title={`Continue when ready to: ${getDiscoveryGuide(nextLab).friendlyTitle}`}
+                  >
+                    <span>Next when ready</span>
+                    <ChevronRight size={14} strokeWidth={2.3} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    );
+  }
+
+  /* ==================== PRO STUDIO MODE: FOUNDRY SIGN-OFF LAB CARD ==================== */
   return (
     <aside className="mission-anchor" aria-label="Current engineering lab">
       <div id="mission-card" className="mission-card glass-surface">
@@ -74,12 +388,29 @@ export function MissionCard({
             )}
           </div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+            {hotspots.length > 0 && onSelectHotspot && (
+              <button
+                id="btn-pro-spotlight"
+                type="button"
+                className="mission-icon-btn"
+                onClick={() => onSelectHotspot(activeHotspotId ? null : hotspots[0])}
+                title="Highlight parts on the 3D chip"
+                aria-label="Highlight 3D chip parts"
+              >
+                <Crosshair size={13} />
+              </button>
+            )}
             {onSpeakLab && (
               <button
                 id="btn-narrate-lab"
                 type="button"
                 className="mission-icon-btn"
-                onClick={onSpeakLab}
+                onClick={() =>
+                  onSpeakLab(
+                    `Day ${activeLab.day}: ${activeLab.title}. ${activeLab.prompt}`,
+                    `Day ${String(activeLab.day).padStart(2, '0')} · ${activeLab.title}`
+                  )
+                }
                 title="Listen to this lab goal explained aloud"
                 aria-label="Listen to lab narration"
               >
@@ -145,7 +476,13 @@ export function MissionCard({
               onClick={onNextLab}
               title={`Advance to ${nextLab.title}`}
             >
-              <span>{labPassed ? `Next · Day ${String(nextLab.day).padStart(2, '0')}` : 'Skip'}</span>
+              <span>
+                {labPassed
+                  ? nextLab.day === activeLab.day
+                    ? `Next · Lab ${labIndex + 2}`
+                    : `Next · Day ${String(nextLab.day).padStart(2, '0')}`
+                  : 'Next'}
+              </span>
               <ChevronRight size={13} />
             </button>
           )}

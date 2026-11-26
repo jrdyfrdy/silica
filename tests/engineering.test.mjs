@@ -7,6 +7,9 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WORKBENCHES } from '../src/data/chapters.js';
 import { LABS, MODULES } from '../src/data/curriculum.js';
 import { GLOSSARY_TERMS, TOUR_STEPS, WORKBENCH_GUIDES } from '../src/data/beginnerGuide.js';
@@ -17,6 +20,11 @@ import {
   WORKBENCH_NARRATIONS,
 } from '../src/data/narrationScripts.js';
 import { sanitizeForSpeech, splitIntoSpeechChunks } from '../src/engine/narrator.js';
+import {
+  FRIENDLY_WORKBENCHES,
+  LAB_DISCOVERY_GUIDES,
+  SCENE_HOTSPOTS,
+} from '../src/data/discoveryGuides.js';
 import {
   createBlankMask,
   createInverterMask,
@@ -362,8 +370,8 @@ test('URL Snapshot v3 roundtrip preserves all 7 workbenches including SRAM, Jitt
 });
 
 /* ==================== 10. ZERO-KNOWLEDGE BEGINNER ONBOARDING & GLOSSARY ==================== */
-test('Beginner Onboarding: 8 interactive tour steps, all 7 workbench guides & 30+ glossary terms', () => {
-  assert.equal(TOUR_STEPS.length, 8);
+test('Beginner Onboarding: 5 calm spotlight tour steps, all 7 workbench guides & 30+ glossary terms', () => {
+  assert.equal(TOUR_STEPS.length, 5);
   for (const s of TOUR_STEPS) {
     assert.ok(s.id && s.title && s.body && s.tip);
   }
@@ -429,9 +437,83 @@ test('Voice Narrator: speech sanitization, <=190 char Chrome-safe chunking, all 
   }
 });
 
+/* ==================== 12. CALM DISCOVERY PEDAGOGY & 3D PART SPOTLIGHTS ==================== */
+test('Calm Discovery: all 42 self-paced lab guides, verified ControlDock highlights & 25 3D part spotlights', () => {
+  const dockSrc = fs.readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/components/ControlDock.jsx'),
+    'utf8'
+  );
+  const validHighlightRegex = (id) => {
+    if (dockSrc.includes(`hl('${id}')`)) return true;
+    // Dynamic template IDs in ControlDock.jsx (corners, gates, fab stages, rtl inputs, sta drives, sram ops, die views)
+    const dynamicPrefixes = [
+      'btn-mosfet-corner-',
+      'btn-cmos-',
+      'btn-fab-stage-',
+      'btn-rtl-in-',
+      'btn-sta-drive-',
+      'btn-sta-corner-',
+      'btn-sram-op-',
+      'btn-sram-corner-',
+      'btn-die-view-',
+    ];
+    return dynamicPrefixes.some((p) => id.startsWith(p));
+  };
+
+  let hotspotCount = 0;
+  for (const wb of WORKBENCHES) {
+    const fw = FRIENDLY_WORKBENCHES[wb.id];
+    assert.ok(fw && fw.num && fw.friendlyName && fw.shortName && fw.tagline, `Missing FRIENDLY_WORKBENCHES.${wb.id}`);
+    const spots = SCENE_HOTSPOTS[wb.id];
+    assert.ok(Array.isArray(spots) && spots.length >= 3, `Expected >=3 3D hotspots for ${wb.id}`);
+    for (const hs of spots) {
+      hotspotCount++;
+      assert.ok(hs.id && hs.label && hs.summary && hs.analogy && hs.spoken);
+      assert.equal(hs.worldPos.length, 3);
+      assert.equal(hs.cameraPose.pos.length, 3);
+      assert.equal(hs.cameraPose.target.length, 3);
+    }
+  }
+  assert.ok(hotspotCount >= 24, `Expected >=24 3D hotspots, got ${hotspotCount}`);
+
+  for (const lab of LABS) {
+    const g = LAB_DISCOVERY_GUIDES[lab.id];
+    assert.ok(g, `Missing LAB_DISCOVERY_GUIDES.${lab.id}`);
+    assert.ok(g.friendlyTitle && g.intuition && g.tryPrompt && g.takeaway);
+    assert.ok(Array.isArray(g.focusControls) && g.focusControls.length >= 1, `Missing focusControls on ${lab.id}`);
+    assert.ok(
+      validHighlightRegex(g.highlightControl),
+      `Broken highlightControl '${g.highlightControl}' on ${lab.id} — not wired in ControlDock.jsx!`
+    );
+    assert.ok(
+      !g.tryPrompt.includes('open the EDA drawer'),
+      `Focus dead-end EDA copy on ${lab.id}: ${g.tryPrompt}`
+    );
+    const fb = g.liveFeedback({});
+    assert.ok(typeof fb === 'string' && fb.length > 10 && !fb.includes('NaN'), `Bad fallback feedback on ${lab.id}: ${fb}`);
+    const staleTerms = [
+      'Tap EDA',
+      'check EDA',
+      'Play Fab',
+      'Tap SS',
+      'Click SS',
+      'Click Hold Buf',
+      'gates U1–U4',
+      '(met1)',
+      'Width (W)',
+      'Length (L)',
+    ];
+    for (const term of staleTerms) {
+      assert.ok(!g.tryPrompt.includes(term), `Stale Focus dock term '${term}' in tryPrompt on ${lab.id}`);
+      assert.ok(!fb.includes(term), `Stale Focus dock term '${term}' in liveFeedback on ${lab.id}`);
+    }
+  }
+  assert.deepEqual(LAB_DISCOVERY_GUIDES['d1-l1'].focusControls, ['vGate']);
+});
+
 if (process.exitCode) {
   console.error('\nSome engineering tests failed!');
   process.exit(1);
 } else {
-  console.log(`\nALL ${passed}/${passed} SILICA v3 ENGINEERING TESTS PASSED!\n`);
+  console.log(`\nALL ${passed}/${passed} SILICA v4 ENGINEERING & UX TESTS PASSED!\n`);
 }

@@ -15,6 +15,7 @@ import {
   CHIP_STORY_SCENES,
 } from './data/narrationScripts';
 import { TOUR_STEPS } from './data/beginnerGuide';
+import { SCENE_HOTSPOTS, getDiscoveryGuide } from './data/discoveryGuides';
 
 import { IntroOverlay } from './components/IntroOverlay';
 import { TopBar } from './components/TopBar';
@@ -30,10 +31,12 @@ import { OnboardingTour } from './components/OnboardingTour';
 import { BeginnerGuideModal } from './components/BeginnerGuideModal';
 import { NarrationCaptionBar } from './components/NarratorControl';
 import { ChipStoryPlayer } from './components/ChipStoryPlayer';
+import { SpotlightPinOverlay } from './components/SpotlightPinOverlay';
 
 const STORAGE_KEY = 'silica_sky130_bootcamp_v3';
 const LEGACY_STORAGE_KEY = 'silica_sky130_bootcamp_v2';
 const ONBOARDING_KEY = 'silica_onboarding_v1';
+const UI_MODE_KEY = 'silica_ui_mode_v4';
 
 const SUBDOCK_LABS = new Set([
   'd2-l1',
@@ -54,14 +57,28 @@ const WORKBENCH_IDS = ['mosfet', 'cmos', 'fab', 'rtl', 'timing', 'sram', 'die'];
 
 const TOUR_CAMERA_POSES = {
   welcome: { pos: [5.4, 3.6, 5.8], target: [0, 0.95, 0] },
-  stage: { pos: [4.85, 3.35, 5.45], target: [0, 0.96, 0] },
-  workbenches: { pos: [5.6, 4.1, 6.2], target: [0, 0.95, 0] },
-  mission: { pos: [5.4, 3.6, 5.8], target: [-0.2, 0.95, 0] },
+  spotlight_3d: { pos: [4.6, 3.1, 5.1], target: [0, 1.15, 0.2] },
+  discovery_card: { pos: [5.4, 3.6, 5.8], target: [-0.2, 0.95, 0] },
   controls: { pos: [3.95, 2.75, 4.55], target: [0, 0.92, 0.08] },
-  instruments: { pos: [5.2, 3.6, 5.8], target: [0, 0.95, 0] },
-  utilities: { pos: [4.55, 3.15, 5.05], target: [0, 0.95, 0] },
-  curriculum_help: { pos: [5.4, 3.6, 5.8], target: [0, 0.95, 0] },
+  studio_voice: { pos: [5.4, 3.6, 5.8], target: [0, 0.95, 0] },
 };
+
+function loadUiMode() {
+  try {
+    const raw = localStorage.getItem(UI_MODE_KEY);
+    return raw === 'studio' ? 'studio' : 'focus';
+  } catch {
+    return 'focus';
+  }
+}
+
+function saveUiMode(mode) {
+  try {
+    localStorage.setItem(UI_MODE_KEY, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function loadOnboardingPrefs() {
   try {
@@ -261,17 +278,35 @@ export default function App() {
   const [helpTab, setHelpTab] = useState('workbench'); // 'workbench' | 'glossary'
   const [helpIsAutoWelcome, setHelpIsAutoWelcome] = useState(false);
 
+  // Calm Focus Mode (default) vs Full Pro Studio Mode + Self-Paced 3-Beat Discovery & 3D Spotlights
+  const [uiMode, setUiMode] = useState(() => loadUiMode());
+  const [discoveryBeat, setDiscoveryBeat] = useState(0); // 0=Understand, 1=Explore, 2=Takeaway
+  const [showAllControls, setShowAllControls] = useState(false);
+  const [activeHotspot, setActiveHotspot] = useState(null);
+  const [hotspotScreenPos, setHotspotScreenPos] = useState(null);
+
   // Studio Voice Narration Engine & 7-Chapter Cinematic 3D Chip Story state
   const [audioState, setAudioState] = useState(() => narrator.getState());
   const [voices, setVoices] = useState(() => narrator.getAvailableVoices());
   const [storyActive, setStoryActive] = useState(false);
   const [storySceneIndex, setStorySceneIndex] = useState(0);
   const [storyPaused, setStoryPaused] = useState(false);
+  const [storyAutoAdvance, setStoryAutoAdvance] = useState(false);
 
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  const uiModeRef = useRef(uiMode);
+  useEffect(() => {
+    uiModeRef.current = uiMode;
+  }, [uiMode]);
+
+  const discoveryBeatRef = useRef(discoveryBeat);
+  useEffect(() => {
+    discoveryBeatRef.current = discoveryBeat;
+  }, [discoveryBeat]);
 
   const onboardingRef = useRef(onboardingPrefs);
   useEffect(() => {
@@ -293,10 +328,20 @@ export default function App() {
     storyPausedRef.current = storyPaused;
   }, [storyPaused]);
 
+  const storyAutoAdvanceRef = useRef(storyAutoAdvance);
+  useEffect(() => {
+    storyAutoAdvanceRef.current = storyAutoAdvance;
+  }, [storyAutoAdvance]);
+
   const tourActiveRef = useRef(tourActive);
   useEffect(() => {
     tourActiveRef.current = tourActive;
   }, [tourActive]);
+
+  const activeHotspotRef = useRef(activeHotspot);
+  useEffect(() => {
+    activeHotspotRef.current = activeHotspot;
+  }, [activeHotspot]);
 
   const mountRef = useRef(null);
   const engineRef = useRef(null);
@@ -433,6 +478,46 @@ export default function App() {
   const labPassedNow = activeSpecs.length > 0 && activeSpecs.every((s) => s.ok);
   const labCompleted = completedLabIds.has(activeLab.id) || labPassedNow;
 
+  const activeDiscoveryGuide = useMemo(() => getDiscoveryGuide(activeLab), [activeLab]);
+  const liveFeedbackText = useMemo(() => {
+    try {
+      return activeDiscoveryGuide.liveFeedback({
+        state,
+        mosfetPhys: mosfetPhysics,
+        cmosSolved,
+        maskAnalysis,
+        rtlSynth,
+        rtlTb,
+        rtlHistory,
+        timingSolved,
+        sramSolved,
+        dieMetrics,
+        labPassed: labCompleted,
+      });
+    } catch {
+      return activeLab.prompt;
+    }
+  }, [
+    activeDiscoveryGuide,
+    activeLab.prompt,
+    state,
+    mosfetPhysics,
+    cmosSolved,
+    maskAnalysis,
+    rtlSynth,
+    rtlTb,
+    rtlHistory,
+    timingSolved,
+    sramSolved,
+    dieMetrics,
+    labCompleted,
+  ]);
+
+  const activeSceneHotspots = useMemo(
+    () => SCENE_HOTSPOTS[state.chapter] || [],
+    [state.chapter]
+  );
+
   // Compute completed workbenches for green dots in TopBar
   const completedWorkbenches = useMemo(() => {
     const done = new Set();
@@ -445,16 +530,132 @@ export default function App() {
     return done;
   }, [completedLabIds]);
 
+  // 3D Part Spotlight selector: smoothly glides camera to exact layer & tracks live screen coords
+  const selectHotspotRef = useRef(null);
+  const handleSelectHotspot = useCallback((hotspot, { speak = true } = {}) => {
+    if (!hotspot) {
+      activeHotspotRef.current = null;
+      setActiveHotspot(null);
+      setHotspotScreenPos(null);
+      engineRef.current?.setSpotlightTarget(null, null);
+      return;
+    }
+    setInspectData(null);
+    activeHotspotRef.current = hotspot;
+    setActiveHotspot(hotspot);
+    narrator.playSfx('whoosh');
+    if (hotspot.cameraPose) {
+      engineRef.current?.flyToCamera(hotspot.cameraPose, 0.9);
+    }
+    engineRef.current?.setSpotlightTarget(hotspot.worldPos, (pos) => {
+      setHotspotScreenPos(pos);
+    });
+    if (speak && hotspot.spoken) {
+      narrator.speak(hotspot.spoken, { label: hotspot.label });
+    }
+  }, []);
+
+  useEffect(() => {
+    selectHotspotRef.current = handleSelectHotspot;
+  }, [handleSelectHotspot]);
+
   // Mount Three.js SiliconEngine once
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
+    const FOCUS_INSPECTOR_BY_CHAPTER = {
+      mosfet: {
+        gate: 'gate',
+        oxide: 'oxide',
+        channel: 'channel',
+        substrate: 'channel',
+        source: 'terminals',
+        drain: 'terminals',
+      },
+      cmos: {
+        nwell: 'pmos',
+        pmos: 'pmos',
+        gate: 'pmos',
+        oxide: 'pmos',
+        nmos: 'nmos',
+        substrate: 'nmos',
+        channel: 'nmos',
+        outputNode: 'output',
+        via: 'output',
+        vddRail: 'rails',
+        gndRail: 'rails',
+      },
+      fab: {
+        reticle: 'lens',
+        uvLens: 'lens',
+        substrate: 'wafer',
+        oxide: 'wafer',
+        nwell: 'wafer',
+        gate: 'poly',
+        poly: 'poly',
+        metal1: 'metal',
+        via: 'metal',
+      },
+      rtl: {
+        rtlCell: 'cells',
+        dffCell: 'cells',
+        metal1: 'wires',
+        rtlRow: 'power',
+        nwell: 'power',
+        vddRail: 'power',
+        gndRail: 'power',
+      },
+      timing: {
+        dffCell: 'capture',
+        holdBuffer: 'capture',
+        staPath: 'gates',
+        pll: 'clock',
+      },
+      sram: {
+        sramCell: 'latch',
+        sramPullDown: 'latch',
+        sramPullUp: 'latch',
+        sramAccess: 'wordline',
+        wordline: 'wordline',
+        bitline: 'bitlines',
+      },
+      die: {
+        wafer: 'silicon',
+        alu: 'silicon',
+        sram: 'silicon',
+        cache: 'silicon',
+        gpu: 'silicon',
+        npu: 'silicon',
+        io: 'silicon',
+        metalStack: 'stack',
+        pll: 'stack',
+        ihs: 'stack',
+        bondWire: 'wires',
+      },
+    };
+
     const engine = new SiliconEngine(container, {
       quality,
       onInspect: (id, pos) => {
         if (storyActiveRef.current) return;
-        if (id) narrator.playSfx('click');
+        if (id) {
+          // In Calm Focus Mode, unify direct 3D clicks with the warm 3D Part Spotlight experience across all 7 chapters
+          if (uiModeRef.current === 'focus') {
+            const chapter = stateRef.current.chapter;
+            const hsList = SCENE_HOTSPOTS[chapter] || [];
+            const mappedId = FOCUS_INSPECTOR_BY_CHAPTER[chapter]?.[id] || id;
+            const matched = hsList.find((h) => h.id === mappedId);
+            if (matched) {
+              selectHotspotRef.current?.(matched);
+              return;
+            }
+          }
+          narrator.playSfx('click');
+          if (activeHotspotRef.current) {
+            selectHotspotRef.current?.(null);
+          }
+        }
         setInspectData(id ? { id, pos } : null);
       },
       onFps: (val) => setFps(val),
@@ -462,6 +663,7 @@ export default function App() {
       onContextRestored: () => triggerToast('3D silicon stage restored'),
     });
 
+    engine.setUiMode(uiModeRef.current);
     engine.setIntroMode(!initial.fromSnapshot);
     engine.syncState(initial.state, true);
     if (initial.cameraPose) {
@@ -490,7 +692,52 @@ export default function App() {
     engineRef.current?.setIntroMode(showIntro);
   }, [showIntro]);
 
-  // Helper to evaluate and persist lab sign-off cleanly on user interactions
+  // Sync Calm Focus vs Pro Studio 3D scene terminal labels
+  useEffect(() => {
+    engineRef.current?.setUiMode(uiMode);
+  }, [uiMode]);
+
+  const handleStepHotspot = useCallback(
+    (delta) => {
+      const list = SCENE_HOTSPOTS[stateRef.current.chapter] || [];
+      if (!list.length) return;
+      const curIdx = activeHotspotRef.current
+        ? list.findIndex((h) => h.id === activeHotspotRef.current.id)
+        : 0;
+      const nextIdx = (curIdx + delta + list.length) % list.length;
+      handleSelectHotspot(list[nextIdx]);
+    },
+    [handleSelectHotspot]
+  );
+
+  const handleChangeBeat = useCallback(
+    (nextBeat) => {
+      narrator.playSfx('click');
+      setDiscoveryBeat(nextBeat);
+      if (nextBeat !== 0 && activeHotspotRef.current) {
+        handleSelectHotspot(null);
+        narrator.stop();
+        engineRef.current?.resetCamera();
+      }
+    },
+    [handleSelectHotspot]
+  );
+
+  const handleToggleUiMode = useCallback(() => {
+    const next = uiModeRef.current === 'focus' ? 'studio' : 'focus';
+    uiModeRef.current = next;
+    setUiMode(next);
+    saveUiMode(next);
+    setShowAllControls(false);
+    narrator.playSfx('click');
+    triggerToast(
+      next === 'studio'
+        ? 'Pro Studio active — all 7 workbenches, EDA tools & controls unlocked'
+        : 'Calm Focus Mode active — distraction-free self-paced learning'
+    );
+  }, [triggerToast]);
+
+  // Helper to evaluate and persist lab progress quietly (no rushing exam banner in Calm Focus Mode!)
   const evaluateLabSignOff = useCallback(
     (nextState, nextRtlHistory = null) => {
       if (nextState.mode !== 'guided' || storyActiveRef.current) return;
@@ -515,8 +762,14 @@ export default function App() {
         completedIdsRef.current = next;
         saveProgress(next, lab.id);
         setCompletedLabIds(next);
-        triggerToast(`Signed off: Day ${String(lab.day).padStart(2, '0')} · ${lab.title}`);
-        triggerMilestoneEvent('firstSignOff', 'Lab Sign-Off Passed', 'chime');
+        if (uiModeRef.current === 'studio') {
+          triggerToast(`Signed off: Day ${String(lab.day).padStart(2, '0')} · ${lab.title}`);
+        }
+        if (narrator.getState().speaking) {
+          narrator.playSfx('chime');
+        } else {
+          triggerMilestoneEvent('firstSignOff', 'Discovery Reached', 'chime');
+        }
       }
     },
     [triggerToast, triggerMilestoneEvent]
@@ -524,17 +777,32 @@ export default function App() {
 
   const commitState = useCallback(
     (updater, nextRtlHistory = null) => {
+      // In Calm Focus Mode, gently open Beat 2 (Explore) the instant a learner touches a control
+      // so they see live cause-and-effect feedback respond immediately to their hand!
+      if (
+        uiModeRef.current === 'focus' &&
+        discoveryBeatRef.current === 0 &&
+        !tourActiveRef.current &&
+        !storyActiveRef.current
+      ) {
+        discoveryBeatRef.current = 1;
+        setDiscoveryBeat(1);
+        if (activeHotspotRef.current) {
+          handleSelectHotspot(null);
+        }
+      }
       setState((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
         queueMicrotask(() => evaluateLabSignOff(next, nextRtlHistory));
         return next;
       });
     },
-    [evaluateLabSignOff]
+    [evaluateLabSignOff, handleSelectHotspot]
   );
 
-  // Gentle 1-time plain-English welcome card + spoken intro when a beginner first enters a new workbench
+  // In Calm Focus Mode, Beat 1 IS the non-intrusive plain-English chapter welcome (never hijack with a modal!)
   const maybeShowWorkbenchWelcome = useCallback((chapterId) => {
+    if (uiModeRef.current === 'focus') return;
     const prefs = onboardingRef.current;
     if (!prefs.autoWorkbenchIntros) return;
     if (prefs.seenWorkbenches.includes(chapterId)) return;
@@ -558,15 +826,19 @@ export default function App() {
     }
   }, []);
 
-  const handleOpenHelp = useCallback((requestedTab = 'workbench') => {
-    setInspectData(null);
-    setActiveDrawer(null);
-    setProbeOpen(false);
-    setDeepDiveOpen(false);
-    setHelpTab(requestedTab);
-    setHelpIsAutoWelcome(false);
-    setHelpOpen(true);
-  }, []);
+  const handleOpenHelp = useCallback(
+    (requestedTab = 'workbench') => {
+      handleSelectHotspot(null);
+      setInspectData(null);
+      setActiveDrawer(null);
+      setProbeOpen(false);
+      setDeepDiveOpen(false);
+      setHelpTab(requestedTab);
+      setHelpIsAutoWelcome(false);
+      setHelpOpen(true);
+    },
+    [handleSelectHotspot]
+  );
 
   const handleToggleAutoIntros = useCallback((enabled) => {
     setOnboardingPrefs((prev) => {
@@ -577,13 +849,17 @@ export default function App() {
     });
   }, []);
 
-  // Jump cleanly into any of the 42 Career Academy Labs (auto-loads scenario + minimizes clutter)
+  // Jump cleanly into any of the 42 Career Academy Labs (auto-loads scenario + starts gently on Beat 1!)
   const handleSelectLab = useCallback(
     (labId, { suppressWelcome = false } = {}) => {
       const lab = getLabById(labId);
+      narrator.stop();
+      handleSelectHotspot(null);
       setInspectData(null);
       setFabPlaying(false);
       setDeepDiveOpen(false);
+      setDiscoveryBeat(0);
+      setShowAllControls(false);
       if (activeDrawer === 'mask' && lab.workbench !== 'fab') {
         setActiveDrawer(null);
       }
@@ -614,15 +890,19 @@ export default function App() {
         maybeShowWorkbenchWelcome(lab.workbench);
       }
     },
-    [activeDrawer, maybeShowWorkbenchWelcome]
+    [activeDrawer, handleSelectHotspot, maybeShowWorkbenchWelcome]
   );
 
   // Switch top-level workbench pill cleanly
   const handleSelectChapter = useCallback(
     (chapterId) => {
+      narrator.stop();
       narrator.playSfx('whoosh');
+      handleSelectHotspot(null);
       setInspectData(null);
       setFabPlaying(false);
+      setDiscoveryBeat(0);
+      setShowAllControls(false);
       if (activeDrawer === 'mask' && chapterId !== 'fab') {
         setActiveDrawer(null);
       }
@@ -641,12 +921,14 @@ export default function App() {
         maybeShowWorkbenchWelcome(chapterId);
       }
     },
-    [activeDrawer, tourActive, maybeShowWorkbenchWelcome]
+    [activeDrawer, tourActive, handleSelectHotspot, maybeShowWorkbenchWelcome]
   );
 
-  // Launch step-by-step interactive UI + Microchip orientation tour on Day 01 Device workbench
+  // Launch calm 5-step interactive spotlight tour on the Device workbench
   const handleStartTour = useCallback(() => {
     clearTimeout(storyTimerRef.current);
+    handleSelectHotspot(null);
+    storyActiveRef.current = false;
     setStoryActive(false);
     setStoryPaused(false);
     setShowIntro(false);
@@ -661,11 +943,12 @@ export default function App() {
     setTourStep(0);
     setTourActive(true);
     narrator.playSfx('whoosh');
-  }, [handleSelectLab]);
+  }, [handleSelectHotspot, handleSelectLab]);
 
   const handleFinishTour = useCallback(
     (skipped = false) => {
       setTourActive(false);
+      handleSelectHotspot(null);
       narrator.stop();
       setState((prev) => (prev.sliceEnabled ? { ...prev, sliceEnabled: false } : prev));
       setOnboardingPrefs((prev) => {
@@ -674,15 +957,13 @@ export default function App() {
         saveOnboardingPrefs(next);
         return next;
       });
-      // Reset Day 01 Lab 1 cleanly so user gets to perform the very first switch-on themselves!
       handleSelectLab('d1-l1', { suppressWelcome: true });
       engineRef.current?.resetCamera();
       if (!skipped) {
         narrator.playSfx('chime');
-        triggerToast('Tour complete — slide Gate Voltage above 0.85 V to turn on your first transistor!');
       }
     },
-    [handleSelectLab, triggerToast]
+    [handleSelectHotspot, handleSelectLab]
   );
 
   // Guided Tour live camera choreography & synchronized voice narration per step
@@ -702,13 +983,16 @@ export default function App() {
     }
   }, [tourActive, tourStep, showIntro]);
 
-  const handleTourStepChange = useCallback((nextIdx) => {
-    const nextStep = TOUR_STEPS[nextIdx];
-    if (nextStep && nextStep.id !== 'utilities' && stateRef.current.sliceEnabled) {
-      setState((prev) => ({ ...prev, sliceEnabled: false }));
-    }
-    setTourStep(nextIdx);
-  }, []);
+  const handleTourStepChange = useCallback(
+    (nextIdx) => {
+      const nextStep = TOUR_STEPS[nextIdx];
+      if (nextStep && nextStep.id !== 'spotlight_3d' && activeHotspotRef.current) {
+        handleSelectHotspot(null);
+      }
+      setTourStep(nextIdx);
+    },
+    [handleSelectHotspot]
+  );
 
   const handleReplayTourVoice = useCallback(() => {
     const step = TOUR_STEPS[tourStep];
@@ -718,6 +1002,19 @@ export default function App() {
       narrator.speak(script, { label: `Tour · ${step.kicker}`, force: true });
     }
   }, [tourStep]);
+
+  const handleTryTourSpotlightDemo = useCallback(() => {
+    if (activeHotspotRef.current) {
+      handleSelectHotspot(null);
+      engineRef.current?.flyToCamera(TOUR_CAMERA_POSES.spotlight_3d, 0.75);
+      return;
+    }
+    const mosfetHotspots = SCENE_HOTSPOTS.mosfet || [];
+    const glassSpot = mosfetHotspots.find((h) => h.id === 'oxide') || mosfetHotspots[0];
+    if (glassSpot) {
+      handleSelectHotspot(glassSpot, { speak: true });
+    }
+  }, [handleSelectHotspot]);
 
   const handleTryTourMosfetDemo = useCallback(() => {
     const turningOn = stateRef.current.mosfet.vGate < 0.9;
@@ -733,16 +1030,7 @@ export default function App() {
     }));
   }, []);
 
-  const handleTryTourSliceDemo = useCallback(() => {
-    narrator.playSfx('whoosh');
-    setState((prev) => ({
-      ...prev,
-      sliceEnabled: !prev.sliceEnabled,
-      sliceValue: 0.48,
-    }));
-  }, []);
-
-  // 7-Chapter Cinematic 3D Chip Story ("From Beach Sand to Supercomputer")
+  // 7-Chapter Cinematic 3D Chip Story ("From Beach Sand to Supercomputer" — Self-Paced by default!)
   const storySceneIndexRef = useRef(0);
 
   const activateStoryScene = useCallback(function activateScene(idx) {
@@ -768,9 +1056,15 @@ export default function App() {
 
     const scheduleAdvance = (delayMs) => {
       clearTimeout(storyTimerRef.current);
+      if (!storyAutoAdvanceRef.current) return;
       if (clamped >= CHIP_STORY_SCENES.length - 1) return;
       storyTimerRef.current = setTimeout(() => {
-        if (!storyPausedRef.current && storyActiveRef.current && storySceneIndexRef.current === clamped) {
+        if (
+          storyAutoAdvanceRef.current &&
+          !storyPausedRef.current &&
+          storyActiveRef.current &&
+          storySceneIndexRef.current === clamped
+        ) {
           activateScene(clamped + 1);
         }
       }, delayMs);
@@ -779,19 +1073,35 @@ export default function App() {
     const started = narrator.speak(scene.script, {
       label: scene.kicker,
       onEnd: () => {
-        if (!storyPausedRef.current && storyActiveRef.current && storySceneIndexRef.current === clamped) {
+        if (
+          storyAutoAdvanceRef.current &&
+          !storyPausedRef.current &&
+          storyActiveRef.current &&
+          storySceneIndexRef.current === clamped
+        ) {
           scheduleAdvance(950);
         }
       },
     });
 
-    if (!started && !storyPausedRef.current) {
+    if (!started && storyAutoAdvanceRef.current && !storyPausedRef.current) {
       scheduleAdvance(scene.durationMs || 12000);
+    }
+  }, []);
+
+  const handleToggleStoryAutoAdvance = useCallback(() => {
+    const next = !storyAutoAdvanceRef.current;
+    storyAutoAdvanceRef.current = next;
+    setStoryAutoAdvance(next);
+    narrator.playSfx('click');
+    if (!next) {
+      clearTimeout(storyTimerRef.current);
     }
   }, []);
 
   const handleStartStory = useCallback(() => {
     clearTimeout(storyTimerRef.current);
+    handleSelectHotspot(null);
     narrator.stop();
     setShowIntro(false);
     setTourActive(false);
@@ -804,7 +1114,7 @@ export default function App() {
     storyActiveRef.current = true;
     setStoryActive(true);
     activateStoryScene(0);
-  }, [activateStoryScene]);
+  }, [activateStoryScene, handleSelectHotspot]);
 
   const handleExitStory = useCallback(
     (startDayOne = false) => {
@@ -817,12 +1127,11 @@ export default function App() {
       if (startDayOne) {
         handleSelectLab('d1-l1', { suppressWelcome: true });
         engineRef.current?.resetCamera();
-        triggerToast('Welcome to Day 01 — slide Gate Voltage above 0.85 V to turn on your transistor!');
       } else {
         engineRef.current?.resetCamera();
       }
     },
-    [handleSelectLab, triggerToast]
+    [handleSelectLab]
   );
 
   const handleJumpStoryScene = useCallback(
@@ -843,12 +1152,17 @@ export default function App() {
       const s = narrator.getState();
       if (s.paused) {
         narrator.resume();
-      } else if (!s.speaking) {
+      } else if (!s.speaking && storyAutoAdvanceRef.current) {
         const curIdx = storySceneIndexRef.current;
         const scene = CHIP_STORY_SCENES[curIdx];
         if (scene && curIdx < CHIP_STORY_SCENES.length - 1) {
           storyTimerRef.current = setTimeout(() => {
-            if (!storyPausedRef.current && storyActiveRef.current && storySceneIndexRef.current === curIdx) {
+            if (
+              storyAutoAdvanceRef.current &&
+              !storyPausedRef.current &&
+              storyActiveRef.current &&
+              storySceneIndexRef.current === curIdx
+            ) {
               activateStoryScene(curIdx + 1);
             }
           }, Math.min(6000, scene.durationMs || 8000));
@@ -942,7 +1256,7 @@ export default function App() {
       if (patch.polarity && patch.polarity !== prev.polarity) {
         narrator.playSfx('click');
       }
-      if (prevPhys.regime === 'Cutoff' && nextPhys.regime !== 'Cutoff') {
+      if (prevPhys.region === 'Cutoff' && nextPhys.region !== 'Cutoff') {
         triggerMilestoneEvent('firstMosfetOn', 'First Transistor Turn-On', 'ignite');
       }
       commitState((cur) => ({ ...cur, mosfet: { ...cur.mosfet, ...patch } }));
@@ -1041,7 +1355,7 @@ export default function App() {
       const nextSram = { ...prevSram, ...patch };
       const prevSolved = solveSram6T(prevSram);
       const nextSolved = solveSram6T(nextSram);
-      if (prevSolved.status !== 'READ UPSET' && nextSolved.status === 'READ UPSET') {
+      if (!prevSolved.readUpset && nextSolved.readUpset) {
         triggerMilestoneEvent('firstSramUpset', '6T SRAM Read Upset', 'warn');
       } else if (patch.op || patch.storedBit !== undefined || patch.corner) {
         narrator.playSfx('click');
@@ -1115,6 +1429,7 @@ export default function App() {
       } else if (e.key === '?') {
         handleOpenHelp('workbench');
       } else if (e.key === 'Escape') {
+        handleSelectHotspot(null);
         setInspectData(null);
         setActiveDrawer(null);
         setDeepDiveOpen(false);
@@ -1134,18 +1449,22 @@ export default function App() {
     handleToggleSlice,
     handleToggleVoice,
     handleOpenHelp,
+    handleSelectHotspot,
   ]);
+
+  const activeHotspotIndex = activeHotspot
+    ? activeSceneHotspots.findIndex((h) => h.id === activeHotspot.id)
+    : -1;
 
   return (
     <main className="app-shell">
       {/* Full-Bleed Live Photorealistic 3D WebGL Stage */}
       <div id="silica-canvas-stage" ref={mountRef} className="canvas-stage" />
 
-      {/* 1-Tap Opening Title over Live Orbiting Silicon Wafer */}
+      {/* Calm Opening Title over Live Orbiting Silicon Wafer */}
       <IntroOverlay
         visible={showIntro}
         completedCount={completedLabIds.size}
-        totalCount={LABS.length}
         onStartTour={handleStartTour}
         onStartStory={handleStartStory}
         onStartGuided={() => {
@@ -1154,6 +1473,9 @@ export default function App() {
           engineRef.current?.resetCamera();
         }}
         onStartSandbox={() => {
+          uiModeRef.current = 'studio';
+          setUiMode('studio');
+          saveUiMode('studio');
           setState((p) => ({ ...p, mode: 'sandbox' }));
           setShowIntro(false);
           engineRef.current?.resetCamera();
@@ -1163,6 +1485,8 @@ export default function App() {
       {/* Ultra-Clean Floating HUD (auto-hides during Intro & 3D Chip Story cinema mode) */}
       <div className={`hud-layer ${showIntro || storyActive ? 'hud-hidden' : ''}`}>
         <TopBar
+          uiMode={uiMode}
+          onToggleUiMode={handleToggleUiMode}
           chapter={state.chapter}
           onSelectChapter={handleSelectChapter}
           completedWorkbenches={completedWorkbenches}
@@ -1211,26 +1535,29 @@ export default function App() {
           </div>
         )}
 
-        {/* Whisper interaction hint (only shown when all drawers, tour & instruments are closed) */}
+        {/* Whisper interaction hint (only shown when stage is completely clear) */}
         {!showIntro &&
           !storyActive &&
           !tourActive &&
           !helpOpen &&
           !inspectData &&
+          !activeHotspot &&
           !toastMsg &&
           !state.sliceEnabled &&
           !activeDrawer &&
           !probeOpen &&
           !audioState.speaking && (
             <div className="hint-whisper">
-              Drag to orbit · Click any silicon layer to inspect · Press M for Voice · Press ? for Guide &amp; Tour
+              Drag to orbit · Scroll to zoom · Click any layer to spotlight · Press R to re-center
             </div>
           )}
 
-        {/* Mutual-Exclusion Left Drawer: 21-Day SkyWater 130nm Career Academy */}
+        {/* Mutual-Exclusion Left Drawer: Self-Paced Silicon Journey / 21-Day Curriculum */}
         {!showIntro && !storyActive && (
           <CurriculumDrawer
             open={activeDrawer === 'curriculum'}
+            uiMode={uiMode}
+            onToggleUiMode={handleToggleUiMode}
             activeLabId={state.activeLabId}
             completedLabIds={completedLabIds}
             mode={state.mode}
@@ -1244,7 +1571,7 @@ export default function App() {
               setCompletedLabIds(empty);
               saveProgress(empty, 'd1-l1');
               handleSelectLab('d1-l1', { suppressWelcome: true });
-              triggerToast('Academy progress reset');
+              triggerToast('Progress reset cleanly');
             }}
             onClose={() => setActiveDrawer(null)}
           />
@@ -1275,6 +1602,7 @@ export default function App() {
         {state.chapter === 'fab' && !showIntro && !storyActive && (
           <MaskEditorDrawer
             open={activeDrawer === 'mask'}
+            uiMode={uiMode}
             grid={state.fab.grid}
             presetId={state.fab.presetId}
             onSelectPreset={(presetId, nextGrid) =>
@@ -1287,27 +1615,29 @@ export default function App() {
           />
         )}
 
-        {/* Bottom Spatial Region: Calm Lab Card + Tactile Control Dock + Optional Oscilloscope */}
+        {/* Bottom Spatial Region: Calm 3-Beat Discovery Card + Focused Control Dock + Optional Oscilloscope */}
         <div className="bottom-region">
           <MissionCard
+            uiMode={uiMode}
             activeLab={activeLab}
             specs={activeSpecs}
+            liveFeedbackText={liveFeedbackText}
             labPassed={labCompleted}
             mode={state.mode}
+            beat={discoveryBeat}
+            onChangeBeat={handleChangeBeat}
+            activeHotspotId={activeHotspot?.id || null}
+            onSelectHotspot={handleSelectHotspot}
             collapsed={guideCollapsed || activeDrawer === 'curriculum'}
             onToggleCollapse={setGuideCollapsed}
             onToggleMode={(nextMode) => {
               setState((p) => ({ ...p, mode: nextMode }));
               setGuideCollapsed(false);
             }}
-            onSpeakLab={() =>
-              handleSpeakText(
-                `Day ${activeLab.day}: ${activeLab.title}. ${activeLab.prompt}`,
-                `Day ${String(activeLab.day).padStart(2, '0')} · ${activeLab.title}`
-              )
-            }
+            onSpeakLab={handleSpeakText}
             onOpenBeginnerGuide={() => handleOpenHelp('workbench')}
             onOpenDeepDive={() => {
+              handleSelectHotspot(null);
               setActiveDrawer(null);
               setProbeOpen(false);
               setHelpOpen(false);
@@ -1317,6 +1647,19 @@ export default function App() {
           />
 
           <ControlDock
+            uiMode={uiMode}
+            focusControls={activeDiscoveryGuide.focusControls}
+            highlightControl={
+              uiMode === 'focus' && discoveryBeat === 1 && !labCompleted
+                ? activeDiscoveryGuide.highlightControl
+                : null
+            }
+            hiddenForTour={tourActive && !TOUR_STEPS[tourStep]?.target}
+            showAllControls={showAllControls}
+            onToggleShowAllControls={() => {
+              narrator.playSfx('click');
+              setShowAllControls((v) => !v);
+            }}
             chapter={state.chapter}
             state={state}
             mosfetPhysics={mosfetPhysics}
@@ -1363,22 +1706,39 @@ export default function App() {
         </div>
       </div>
 
-      {/* Slim Floating Studio Narration Subtitles (visible outside Intro, Tour & Story Mode) */}
+      {/* Live 3D-Tracked Part Spotlight Beacon & Plain-English Right-Rail Callout */}
+      <SpotlightPinOverlay
+        hotspot={!showIntro && !storyActive ? activeHotspot : null}
+        screenPos={hotspotScreenPos}
+        index={activeHotspotIndex >= 0 ? activeHotspotIndex : 0}
+        total={activeSceneHotspots.length}
+        tourActive={tourActive}
+        isSpeaking={audioState.speaking && !audioState.paused}
+        onPrev={() => handleStepHotspot(-1)}
+        onNext={() => handleStepHotspot(1)}
+        onSpeak={handleSpeakText}
+        onClose={() => handleSelectHotspot(null)}
+      />
+
+      {/* Slim Floating Studio Narration Subtitles (never duplicates active Spotlight card; mounts cleanly top-center in Focus Mode!) */}
       <NarrationCaptionBar
         audioState={audioState}
-        visible={!showIntro && !storyActive && !tourActive}
-        offsetTop={state.sliceEnabled ? 116 : 66}
+        visible={!showIntro && !storyActive && !tourActive && !activeHotspot}
+        offsetTop={state.sliceEnabled ? 116 : uiMode === 'focus' ? 16 : 66}
         onPauseResume={handlePauseResumeNarration}
         onStop={handleStopNarration}
       />
 
-      {/* 7-Chapter Cinematic Narrated 3D Chip Story Documentary */}
+      {/* 7-Chapter Cinematic Narrated 3D Chip Story Documentary (Self-Paced by default) */}
       <ChipStoryPlayer
         active={storyActive && !showIntro}
         sceneIndex={storySceneIndex}
         scenes={CHIP_STORY_SCENES}
         audioState={audioState}
         paused={storyPaused}
+        autoAdvance={storyAutoAdvance}
+        onToggleAutoAdvance={handleToggleStoryAutoAdvance}
+        onReplay={() => activateStoryScene(storySceneIndex)}
         onPrev={() => handleJumpStoryScene(storySceneIndex - 1)}
         onNext={() => {
           if (storySceneIndex >= CHIP_STORY_SCENES.length - 1) {
@@ -1392,19 +1752,19 @@ export default function App() {
         onExit={() => handleExitStory(false)}
       />
 
-      {/* Step-by-Step Zero-Knowledge Interactive Spotlight Tour */}
+      {/* Calm 5-Step Interactive Spotlight Tour */}
       <OnboardingTour
         active={tourActive && !showIntro}
         stepIndex={tourStep}
         mosfetGateV={state.mosfet.vGate}
-        sliceEnabled={state.sliceEnabled}
+        spotlightDemoActive={Boolean(activeHotspot)}
         voiceEnabled={audioState.voiceEnabled}
         isSpeaking={audioState.speaking && !audioState.paused}
         onToggleVoice={handleToggleVoice}
         onReplayVoice={handleReplayTourVoice}
         onStepChange={handleTourStepChange}
+        onTrySpotlightDemo={handleTryTourSpotlightDemo}
         onTryMosfetDemo={handleTryTourMosfetDemo}
-        onTrySliceDemo={handleTryTourSliceDemo}
         onComplete={() => handleFinishTour(false)}
         onSkip={() => handleFinishTour(true)}
       />
@@ -1412,6 +1772,7 @@ export default function App() {
       {/* Plain-English Workbench Primer & Searchable A-Z Glossary */}
       <BeginnerGuideModal
         open={helpOpen && !showIntro && !tourActive && !storyActive}
+        uiMode={uiMode}
         chapter={state.chapter}
         activeTab={helpTab}
         onTabChange={setHelpTab}

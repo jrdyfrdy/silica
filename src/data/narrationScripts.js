@@ -14,21 +14,15 @@ import { RTL_TEMPLATES } from '../engine/sky130.js';
  */
 export const TOUR_NARRATIONS = {
   welcome:
-    'Welcome to SILICA. Floating in front of you is a single silicon transistor magnified ten million times, the tiny switch powering every phone, laptop, and AI server. No background needed — we will walk through every control and idea one calm step at a time.',
-  stage:
-    'This dark cleanroom studio is your interactive 3D silicon stage. Drag anywhere to orbit around the chip, scroll to zoom right in, and click any copper rail, glass sheet, or glowing channel to inspect what it does in plain English.',
-  workbenches:
-    'Along the top bar sit seven chapters that zoom out from one microscopic switch all the way to a complete processor die. Start here on Device, and jump to any chapter anytime by clicking a tab or pressing number keys one through seven.',
-  mission:
-    'This guide card keeps your journey calm and focused with one small hands-on experiment at a time. As you tune the chip, each live spec turns green automatically, and you can tap Guide or Deep Dive whenever you want the everyday analogy or real physics.',
+    'Welcome to SILICA. Floating in front of you is a single silicon transistor magnified ten million times. Take a slow breath — there are no timers and no exams here, just drag to orbit around and explore at your own calm pace.',
+  spotlight_3d:
+    'Whenever a layer looks unfamiliar, you can highlight it right on the 3D chip. Tap the button below to watch the camera glide up to the atomic-thin SiO₂ glass wall and explain what it does in plain English.',
+  discovery_card:
+    'On the left sits your self-paced guide card. Every idea unfolds in three unhurried steps: first Understand the concept, then Explore one hands-on control with live plain-English feedback, and finally read the Takeaway whenever you feel ready.',
   controls:
-    'Down below are your live silicon controls. Picture a transistor like an electronic water faucet: Gate Voltage opens the valve, Drain Voltage pushes current across, and you can toggle the switch right now to watch the cyan electron river ignite.',
-  instruments:
-    'Real chip engineers verify every circuit with live oscilloscopes and waveform plots. We keep those scopes tucked away by default so your 3D silicon stays calm and unobstructed, and you can open them anytime here or by pressing W.',
-  utilities:
-    'Up in the top-right corner live your cleanroom utility tools. Open EDA for authentic factory blueprint files, toggle Slice to cut the 3D chip open like an MRI scan, copy a shareable snapshot link, or tune graphics quality for your screen.',
-  curriculum_help:
-    'Finally, click the Day badge here to explore all twenty-one days and forty-two hands-on labs at your own pace. Your progress saves automatically, and the question mark button is always one click away whenever you want a refresher. You are ready — let us run your first silicon experiment!',
+    'Down below, we only show the control you actually need right now so nothing feels crowded. Think of Gate Voltage like a faucet handle — tap the button below to turn it up and watch the glowing cyan electron river appear!',
+  studio_voice:
+    'Up in the top-right corner sit Voice, Guide, and Studio. Adjust narration or watch the 3D Chip Story under Voice, search plain-English terms under Guide, and switch into full Pro Studio anytime you want all seven chip workbenches. Enjoy exploring!',
 };
 
 /**
@@ -66,7 +60,7 @@ export const EVENT_NARRATIONS = {
   firstSlice:
     'Cross-section slice engaged — you are peering straight inside the silicon stack like a cleanroom MRI scan. Slide the cut plane to inspect every buried well, oxide sheet, and copper via.',
   firstSignOff:
-    'Lab signed off! Every foundry specification just passed green — real silicon engineers verify designs the exact same way before taping out a single mask.',
+    'Beautiful discovery! Take your time experimenting here as long as you like — move things back and forth to really feel how the silicon responds.',
 };
 
 /**
@@ -79,7 +73,7 @@ export const CHIP_STORY_SCENES = [
     chapter: 'mosfet',
     kicker: 'Act I · The Microscopic Switch',
     title: 'From Beach Sand to a Single Transistor',
-    subtitle: 'SkyWater 130nm MOSFET · Strong Inversion Channel Active',
+    subtitle: 'Act 1 · A microscopic switch with zero moving parts',
     script:
       'Everything digital begins with ordinary beach sand, refined into ultra-pure crystal silicon. Apply voltage to this microscopic gate, and an electric field opens a glowing cyan river of electrons — a switch with zero moving parts.',
     cameraPose: {
@@ -103,7 +97,7 @@ export const CHIP_STORY_SCENES = [
     chapter: 'cmos',
     kicker: 'Act II · Complementary Logic',
     title: 'Zero-Idle-Power CMOS Logic Gates',
-    subtitle: 'Inverter Cell · 0.2× Slow-Motion Switching',
+    subtitle: 'Act 2 · Two opposite switches flipping 0s and 1s like a seesaw',
     script:
       'Next, we pair opposite NMOS and PMOS switches into a CMOS logic gate. They move like a balanced seesaw, flipping ones and zeros cleanly while drawing almost zero idle power in between.',
     cameraPose: {
@@ -129,7 +123,7 @@ export const CHIP_STORY_SCENES = [
     chapter: 'fab',
     kicker: 'Act III · Lithography & Photomasks',
     title: 'Printing Billions of Switches With UV Light',
-    subtitle: 'Deep-UV Photolithography · Quartz Reticle Exposure',
+    subtitle: 'Act 3 · Shining ultraviolet light through a glass stencil',
     script:
       'Nobody builds billions of these by hand. Instead, fabs shine deep-ultraviolet light through patterned quartz stencils, printing whole cities of transistors, glass insulators, and copper traces simultaneously across a silicon wafer.',
     cameraPose: {
@@ -151,7 +145,7 @@ export const CHIP_STORY_SCENES = [
     chapter: 'rtl',
     kicker: 'Act IV · Code Into Silicon',
     title: 'Compiling Verilog Into Standard Cells',
-    subtitle: 'Registered ALU · Synthesized sky130_fd_sc_hd Gates & D-FF',
+    subtitle: 'Act 4 · Turning plain code into wired 3D logic blocks',
     script:
       'To design at that scale, engineers write behavior in Verilog code. Automated synthesis compiles those lines directly into rows of sky130 standard cells and flip-flops, wired live with glowing copper signals.',
     cameraPose: {
@@ -174,7 +168,7 @@ export const CHIP_STORY_SCENES = [
     chapter: 'timing',
     kicker: 'Act V · The Nanosecond Relay Race',
     title: 'Static Timing, Setup, Hold & Useful Skew',
-    subtitle: 'OpenSTA Timing Closure · +140 ps Useful Clock Skew (SS Corner)',
+    subtitle: 'Act 5 · Racing the heartbeat of the processor clock',
     script:
       'Once powered up, every clock tick starts a nanosecond relay race. Data sprints through upsized logic gates while overhead copper clock coils borrow picoseconds of useful skew so every bit lands on time.',
     cameraPose: {
@@ -199,7 +193,7 @@ export const CHIP_STORY_SCENES = [
     chapter: 'sram',
     kicker: 'Act VI · Remembering Bits',
     title: 'Six Transistors Locked in Harmony',
-    subtitle: '6T SRAM Bitcell · Live Read Operation (CR 1.8 · PR 0.8)',
+    subtitle: 'Act 6 · Six tiny switches locking a single bit in memory',
     script:
       'Right beside the logic sit millions of six-transistor SRAM cells. Two cross-coupled inverters lean together to lock each bit in memory, carefully tuned so reading a one never disturbs it.',
     cameraPose: {
@@ -222,9 +216,9 @@ export const CHIP_STORY_SCENES = [
     chapter: 'die',
     kicker: 'Act VII · The Silicon Skyscraper',
     title: 'Five Copper Layers Ready for Tapeout',
-    subtitle: '3.4 GHz Processor Die · Exploded Metal Stack & Clock H-Tree',
+    subtitle: 'Act 7 · Five floors of copper wiring inside one processor chip',
     script:
-      'Pull back, and billions of switches become a five-layer copper skyscraper pulsing at gigahertz speed inside its gold-wired package. That entire journey is now in your hands — welcome to Day One of SILICA.',
+      'Pull back, and billions of switches become a five-layer copper skyscraper pulsing at gigahertz speed inside its gold-wired package. That entire journey is now in your hands — welcome to Chapter One of SILICA.',
     cameraPose: {
       pos: [7.2, 5.8, 7.4],
       target: [0, 1.5, 0],

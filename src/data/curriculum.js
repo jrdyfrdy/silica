@@ -89,7 +89,7 @@ export const LABS = [
     }),
     specs: ({ state, mosfetPhys }) => [
       { label: `Region: ${mosfetPhys.region}`, ok: mosfetPhys.region !== 'Cutoff' },
-      { label: `V_GS ${state.mosfet.vGate.toFixed(2)}V ≥ 0.85V`, ok: state.mosfet.polarity === 'nmos' && state.mosfet.vGate >= 0.85 },
+      { label: `Vgs ${state.mosfet.vGate.toFixed(2)}V ≥ 0.85V`, ok: state.mosfet.polarity === 'nmos' && state.mosfet.vGate >= 0.85 },
     ],
     deepDive: {
       concept: 'A MOSFET gate sits atop an atomic-thin SiO₂ glass insulator (~4.1 nm in SkyWater 130nm). Below threshold (`V_th ≈ 0.55 V`), the P-substrate blocks DC current. Above `V_th`, the vertical electric field inverts the silicon surface into a conductive river of electrons.',
@@ -112,7 +112,7 @@ export const LABS = [
     specs: ({ state, mosfetPhys }) => [
       { label: `Regime: ${mosfetPhys.region}`, ok: mosfetPhys.region === 'Saturation' },
       { label: `I_D ${mosfetPhys.ids_mA.toFixed(2)} mA ≥ 0.45 mA`, ok: mosfetPhys.ids_mA >= 0.45 },
-      { label: `V_DS ${state.mosfet.vDrain.toFixed(2)}V ≥ 1.10V`, ok: state.mosfet.vDrain >= 1.1 },
+      { label: `Vds ${state.mosfet.vDrain.toFixed(2)}V ≥ 1.10V`, ok: state.mosfet.vDrain >= 1.1 },
     ],
     deepDive: {
       concept: 'When Drain voltage exceeds gate overdrive (`V_DS ≥ V_GS − V_th`), the inversion channel pinches down to a razor point near the Drain. Electrons sprint across the high-field depletion zone at nearly constant saturation current.',
@@ -200,7 +200,7 @@ export const LABS = [
       mosfet: { vGate: 0.25, vDrain: 1.6, polarity: 'nmos', widthNm: 1000, lengthNm: 150, corner: 'tt' },
     }),
     specs: ({ state, mosfetPhys }) => [
-      { label: `Subthreshold Region (V_GS ≤ 0.4V)`, ok: state.mosfet.vGate <= 0.4 && mosfetPhys.region === 'Cutoff' },
+      { label: `Subthreshold Region (Vgs ≤ 0.4V)`, ok: state.mosfet.vGate <= 0.4 && mosfetPhys.region === 'Cutoff' },
       { label: `Inspect Instruments (Log Plot)`, ok: state.instrumentsInspected.has('mosfet') },
       { label: `Tested Hot SS Corner`, ok: state.mosfet.corner === 'ss' },
     ],

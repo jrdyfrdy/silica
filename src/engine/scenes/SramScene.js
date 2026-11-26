@@ -581,9 +581,17 @@ export class SramScene {
   }
 
   setLabelsVisible(visible) {
+    this._labelsVisible = Boolean(visible);
     this.badges.forEach((b) => {
-      b.sprite.visible = Boolean(visible);
+      b.sprite.visible = this._labelsVisible;
     });
+  }
+
+  setUiMode(mode) {
+    const next = mode === 'studio' ? 'studio' : 'focus';
+    if (this.uiMode === next) return;
+    this.uiMode = next;
+    this._updateBadges();
   }
 
   _updateBadges() {
@@ -592,36 +600,40 @@ export class SramScene {
     const vdd = getCornerVdd(corner);
     const vQ = Number.isFinite(s.vQ) ? s.vQ : storedBit ? vdd : 0;
     const vQb = Number.isFinite(s.vQbar) ? s.vQbar : storedBit ? 0 : vdd;
+    const isFocus = this.uiMode !== 'studio';
 
     // Wordline badge
+    const wlTitle = isFocus ? 'Door (WL)' : 'WL';
     if (op === 'read') {
-      this.wlBadge.draw('WL', `${vdd.toFixed(1)}V · READ`, '#4fd1e5');
+      this.wlBadge.draw(wlTitle, isFocus ? 'OPEN · READ' : `${vdd.toFixed(1)}V · READ`, '#4fd1e5');
     } else if (op === 'write') {
-      this.wlBadge.draw('WL', `${vdd.toFixed(1)}V · WRITE`, '#e08a4b');
+      this.wlBadge.draw(wlTitle, isFocus ? 'OPEN · WRITE' : `${vdd.toFixed(1)}V · WRITE`, '#e08a4b');
     } else {
-      this.wlBadge.draw('WL', '0.0V · HOLD', '#7d8fa3');
+      this.wlBadge.draw(wlTitle, isFocus ? 'SEALED · HOLD' : '0.0V · HOLD', '#7d8fa3');
     }
 
     // Bitlines BL & BLB badges
+    const blTitle = isFocus ? 'Data L' : 'BL';
+    const blbTitle = isFocus ? 'Data R' : 'BLB';
     if (op === 'hold') {
-      this.blBadge.draw('BL', `PRE ${vdd.toFixed(1)}V`, '#c98856');
-      this.blbBadge.draw('BLB', `PRE ${vdd.toFixed(1)}V`, '#c98856');
+      this.blBadge.draw(blTitle, isFocus ? `READY ${vdd.toFixed(1)}V` : `PRE ${vdd.toFixed(1)}V`, '#c98856');
+      this.blbBadge.draw(blbTitle, isFocus ? `READY ${vdd.toFixed(1)}V` : `PRE ${vdd.toFixed(1)}V`, '#c98856');
     } else if (op === 'read') {
       if (storedBit === 0) {
-        this.blBadge.draw('BL', 'DISCH ↓', s.readUpset ? '#ff6b35' : '#4fd1e5');
-        this.blbBadge.draw('BLB', `HOLD ${vdd.toFixed(1)}V`, '#e08a4b');
+        this.blBadge.draw(blTitle, isFocus ? 'PULLING ↓' : 'DISCH ↓', s.readUpset ? '#ff6b35' : '#4fd1e5');
+        this.blbBadge.draw(blbTitle, `HOLD ${vdd.toFixed(1)}V`, '#e08a4b');
       } else {
-        this.blBadge.draw('BL', `HOLD ${vdd.toFixed(1)}V`, '#e08a4b');
-        this.blbBadge.draw('BLB', 'DISCH ↓', s.readUpset ? '#ff6b35' : '#4fd1e5');
+        this.blBadge.draw(blTitle, `HOLD ${vdd.toFixed(1)}V`, '#e08a4b');
+        this.blbBadge.draw(blbTitle, isFocus ? 'PULLING ↓' : 'DISCH ↓', s.readUpset ? '#ff6b35' : '#4fd1e5');
       }
     } else {
       // Write tries to flip storedBit (write !storedBit into Q)
       if (storedBit === 0) {
-        this.blBadge.draw('BL', `DRV ${vdd.toFixed(1)}V`, '#f0a65b');
-        this.blbBadge.draw('BLB', 'DRV 0.0V', s.writeFailed ? '#ff6b35' : '#4fd1e5');
+        this.blBadge.draw(blTitle, isFocus ? `PUSH ${vdd.toFixed(1)}V` : `DRV ${vdd.toFixed(1)}V`, '#f0a65b');
+        this.blbBadge.draw(blbTitle, isFocus ? 'PUSH 0.0V' : 'DRV 0.0V', s.writeFailed ? '#ff6b35' : '#4fd1e5');
       } else {
-        this.blBadge.draw('BL', 'DRV 0.0V', s.writeFailed ? '#ff6b35' : '#4fd1e5');
-        this.blbBadge.draw('BLB', `DRV ${vdd.toFixed(1)}V`, '#f0a65b');
+        this.blBadge.draw(blTitle, isFocus ? 'PUSH 0.0V' : 'DRV 0.0V', s.writeFailed ? '#ff6b35' : '#4fd1e5');
+        this.blbBadge.draw(blbTitle, isFocus ? `PUSH ${vdd.toFixed(1)}V` : `DRV ${vdd.toFixed(1)}V`, '#f0a65b');
       }
     }
 
@@ -635,17 +647,17 @@ export class SramScene {
 
     const qSub = qAlert
       ? op === 'read'
-        ? `UPSET ${vQ.toFixed(2)}V`
+        ? `${isFocus ? 'FLIPPED' : 'UPSET'} ${vQ.toFixed(2)}V`
         : `STUCK ${vQ.toFixed(2)}V`
       : `${qBitLabel} · ${vQ.toFixed(2)}V`;
     const qbSub = qbAlert
       ? op === 'read'
-        ? `UPSET ${vQb.toFixed(2)}V`
+        ? `${isFocus ? 'FLIPPED' : 'UPSET'} ${vQb.toFixed(2)}V`
         : `STUCK ${vQb.toFixed(2)}V`
       : `${qbBitLabel} · ${vQb.toFixed(2)}V`;
 
-    this.qBadge.draw('Q', qSub, qAlert ? '#ff6b35' : vQ > vdd * 0.5 ? '#f0a65b' : '#4fd1e5');
-    this.qbBadge.draw('Q̄', qbSub, qbAlert ? '#ff6b35' : vQb > vdd * 0.5 ? '#f0a65b' : '#4fd1e5');
+    this.qBadge.draw(isFocus ? 'Bit Q' : 'Q', qSub, qAlert ? '#ff6b35' : vQ > vdd * 0.5 ? '#f0a65b' : '#4fd1e5');
+    this.qbBadge.draw(isFocus ? 'Opp Q̄' : 'Q̄', qbSub, qbAlert ? '#ff6b35' : vQb > vdd * 0.5 ? '#f0a65b' : '#4fd1e5');
   }
 
   setState(sramState) {

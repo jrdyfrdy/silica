@@ -586,23 +586,40 @@ export class TimingScene {
     });
   }
 
+  setLabelsVisible(visible) {
+    this._labelsVisible = Boolean(visible);
+    this._updateBadges();
+  }
+
+  setUiMode(mode) {
+    const next = mode === 'studio' ? 'studio' : 'focus';
+    if (this.uiMode === next) return;
+    this.uiMode = next;
+    this._updateBadges();
+  }
+
   _updateBadges() {
+    const show = this._labelsVisible !== false;
+    const isFocus = this.uiMode !== 'studio';
     const skew = Math.round(this.state.clockSkewPs || 0);
-    if (skew !== 0) {
+    if (show && skew !== 0) {
       const sign = skew > 0 ? '+' : '';
       const dir = skew > 0 ? 'LATE' : 'EARLY';
       const hex = skew > 0 ? '#f2b84b' : '#4fd1e5';
-      this.skewBadge.draw(`SKEW ${sign}${skew}ps · ${dir}`, hex);
+      this.skewBadge.draw(
+        isFocus ? `DETOUR ${sign}${skew}ps · ${dir}` : `SKEW ${sign}${skew}ps · ${dir}`,
+        hex
+      );
       this.skewBadge.sprite.visible = true;
     } else {
       this.skewBadge.sprite.visible = false;
     }
 
     const holdViol = !this.solved.holdMet;
-    this.holdBadge.sprite.visible = holdViol;
+    this.holdBadge.sprite.visible = show && holdViol;
     if (holdViol) {
       const slack = Math.round(this.solved.holdSlackPs || 0);
-      this.holdBadge.draw(`HOLD VIOL ${slack}ps`, '#ff6433');
+      this.holdBadge.draw(isFocus ? `TOO EARLY ${slack}ps` : `HOLD VIOL ${slack}ps`, '#ff6433');
     }
   }
 

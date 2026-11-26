@@ -19,6 +19,7 @@ import {
 
 export function BeginnerGuideModal({
   open,
+  uiMode = 'focus',
   chapter,
   activeTab = 'workbench',
   onTabChange,
@@ -33,6 +34,7 @@ export function BeginnerGuideModal({
   const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
 
+  const isFocus = uiMode === 'focus';
   const guide = WORKBENCH_GUIDES[chapter] || WORKBENCH_GUIDES.mosfet;
 
   const filteredTerms = useMemo(() => {
@@ -82,7 +84,7 @@ export function BeginnerGuideModal({
                 className="dock-action-btn"
                 style={{ height: 30, padding: '0 11px', fontSize: 11.5 }}
                 onClick={onSpeakPrimer}
-                title="Listen to this workbench introduction aloud"
+                title="Listen to this chapter introduction aloud"
               >
                 <Volume2 size={13} />
                 <span>Listen</span>
@@ -100,7 +102,7 @@ export function BeginnerGuideModal({
           </div>
         </div>
 
-        {/* Clean 2-Tab Switcher: This Workbench Guide vs Searchable Glossary */}
+        {/* Clean 2-Tab Switcher: This Chapter Guide vs Searchable Glossary */}
         <div className="seg-group guide-tab-bar" role="tablist" aria-label="Help sections">
           <button
             id="btn-guide-tab-workbench"
@@ -111,7 +113,7 @@ export function BeginnerGuideModal({
             style={{ flex: 1 }}
             onClick={() => onTabChange('workbench')}
           >
-            This Workbench Explained
+            {isFocus ? 'This Chapter Explained' : 'This Workbench Explained'}
           </button>
           <button
             id="btn-guide-tab-glossary"
@@ -158,8 +160,19 @@ export function BeginnerGuideModal({
               <div>
                 <div className="guide-sec-label">
                   <Sliders size={12} color="#3ec99a" />
-                  <span>What Every Button &amp; Slider Below Does</span>
+                  <span>
+                    {isFocus
+                      ? 'Controls You Will Unlock in This Chapter'
+                      : 'What Every Button & Slider Below Does'}
+                  </span>
                 </div>
+                {isFocus && (
+                  <p className="discovery-linger-note" style={{ marginTop: 0, marginBottom: 8 }}>
+                    Calm Focus Mode shows only the control needed for your current step so the
+                    screen stays peaceful. Tap <strong>+ More</strong> on the bottom bar anytime to
+                    reveal all controls below.
+                  </p>
+                )}
                 <div className="guide-item-list">
                   {guide.uiControls.map((ctrl) => (
                     <div key={ctrl.name} className="guide-item-row">

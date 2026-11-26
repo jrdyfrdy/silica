@@ -67,7 +67,7 @@ function createIhsLaserEtchTexture() {
 
   ctx.font = '500 18px "JetBrains Mono", monospace';
   ctx.fillStyle = 'rgba(32, 40, 50, 0.62)';
-  ctx.fillText('3NM GAA · 12-LAYER CU · EUV', size / 2, size / 2 + 26);
+  ctx.fillText('SKY130A · 130NM CMOS · 5-LAYER CU', size / 2, size / 2 + 26);
   ctx.fillText('CLEANROOM REFERENCE DIE', size / 2, size / 2 + 56);
 
   const tex = new THREE.CanvasTexture(canvas);

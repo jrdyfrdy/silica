@@ -140,21 +140,17 @@ const CHIP_STORY_CSS = `
     gap: 8px;
     min-width: 0;
   }
-  :where(.story-live-dot) {
+  .story-live-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: var(--accent-silicon, #4fd1e5);
-    box-shadow: 0 0 8px rgba(79, 209, 229, 0.72);
     flex-shrink: 0;
-    animation: silicaLiveDot 1.8s ease-in-out infinite;
   }
-  :where(.story-live-dot.is-paused) {
+  .story-live-dot.is-paused {
     background: var(--accent-amber, #f59e42);
-    box-shadow: none;
-    animation: none;
   }
-  :where(.story-kicker) {
+  .story-kicker {
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 10.5px;
     font-weight: 500;
@@ -163,20 +159,20 @@ const CHIP_STORY_CSS = `
     color: var(--accent-copper, #e08a4b);
     white-space: nowrap;
   }
-  :where(.story-kicker-sep) {
-    color: var(--text-muted, hsl(213 13% 48%));
+  .story-kicker-sep {
+    color: var(--text-muted, hsl(213 15% 62%));
     margin: 0 5px;
   }
-  :where(.story-kicker-chapter) {
+  .story-kicker-chapter {
     color: var(--accent-silicon, #4fd1e5);
   }
-  :where(.story-header-divider) {
+  .story-header-divider {
     width: 1px;
     height: 16px;
     background: var(--hairline-strong, rgba(255, 255, 255, 0.14));
     flex-shrink: 0;
   }
-  :where(.story-scene-title) {
+  .story-scene-title {
     font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
     font-size: 13px;
     font-weight: 600;
@@ -187,7 +183,7 @@ const CHIP_STORY_CSS = `
     text-overflow: ellipsis;
     max-width: 350px;
   }
-  :where(.story-exit-btn) {
+  .story-exit-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -198,20 +194,20 @@ const CHIP_STORY_CSS = `
     border: 1px solid var(--hairline, rgba(255, 255, 255, 0.085));
     font-size: 11.8px;
     font-weight: 500;
-    color: var(--text-secondary, hsl(212 16% 68%));
+    color: var(--text-secondary, hsl(212 18% 74%));
     white-space: nowrap;
     flex-shrink: 0;
     transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
   }
-  :where(.story-exit-btn:hover) {
+  .story-exit-btn:hover {
     background: rgba(255, 255, 255, 0.12);
     border-color: rgba(255, 255, 255, 0.2);
     color: var(--text-primary, hsl(210 33% 95%));
   }
-  :where(.story-kbd) {
+  .story-kbd {
     font-family: var(--font-mono, ui-monospace, monospace);
     font-size: 9.8px;
-    color: var(--text-muted, hsl(213 13% 48%));
+    color: var(--text-muted, hsl(213 15% 62%));
   }
   .story-bar.glass-surface {
     position: fixed;
@@ -422,7 +418,7 @@ const CHIP_STORY_CSS = `
     gap: 7px;
     flex-shrink: 0;
   }
-  :where(.story-btn) {
+  .story-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -430,38 +426,38 @@ const CHIP_STORY_CSS = `
     height: 34px;
     padding: 0 13px;
     border-radius: var(--radius-pill, 999px);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--hairline, rgba(255, 255, 255, 0.085));
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--hairline-strong, rgba(255, 255, 255, 0.13));
     font-size: 12.5px;
     font-weight: 500;
     color: var(--text-primary, hsl(210 33% 95%));
     white-space: nowrap;
     transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.15s ease;
   }
-  :where(.story-btn:hover:not(:disabled)) {
-    background: rgba(255, 255, 255, 0.12);
-    border-color: var(--hairline-strong, rgba(255, 255, 255, 0.14));
+  .story-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: rgba(255, 255, 255, 0.22);
   }
-  :where(.story-btn:disabled) {
-    opacity: 0.36;
+  .story-btn:disabled {
+    opacity: 0.48;
     cursor: not-allowed;
   }
-  :where(.story-btn.is-playpause) {
-    min-width: 92px;
+  .story-btn.is-playpause {
+    min-width: 88px;
     background: var(--accent-silicon-soft, rgba(79, 209, 229, 0.14));
-    border-color: rgba(79, 209, 229, 0.34);
+    border-color: rgba(79, 209, 229, 0.28);
     color: var(--accent-silicon, #4fd1e5);
   }
-  :where(.story-btn.is-playpause:hover) {
+  .story-btn.is-playpause:hover {
     background: rgba(79, 209, 229, 0.22);
-    border-color: rgba(79, 209, 229, 0.5);
+    border-color: rgba(79, 209, 229, 0.44);
   }
-  :where(.story-btn.is-playpause.is-paused) {
+  .story-btn.is-playpause.is-paused {
     background: rgba(245, 158, 66, 0.14);
-    border-color: rgba(245, 158, 66, 0.36);
+    border-color: rgba(245, 158, 66, 0.34);
     color: var(--accent-amber, #f59e42);
   }
-  :where(.story-btn.is-primary) {
+  .story-btn.is-primary {
     background: var(--text-primary, hsl(210 33% 95%));
     border-color: transparent;
     color: #0b0e13;
@@ -469,40 +465,40 @@ const CHIP_STORY_CSS = `
     font-weight: 600;
     padding: 0 16px;
   }
-  :where(.story-btn.is-primary:hover) {
+  .story-btn.is-primary:hover {
     background: #ffffff;
     transform: translateY(-1px);
   }
-  :where(.story-btn.is-primary:active) {
+  .story-btn.is-primary:active {
     transform: translateY(0);
   }
   @media (max-width: 720px) {
-    :where(.story-header-pill) {
+    .story-header-pill.glass-surface {
       top: 12px;
       gap: 8px;
       padding: 0 6px 0 12px;
     }
-    :where(.story-header-divider),
-    :where(.story-scene-title),
-    :where(.story-shortcut-hint),
-    :where(.story-kbd) {
+    .story-header-divider,
+    .story-scene-title,
+    .story-shortcut-hint,
+    .story-kbd {
       display: none;
     }
-    :where(.story-bar) {
+    .story-bar.glass-surface {
       bottom: 14px;
       padding: 12px 14px;
       border-radius: var(--radius-lg, 16px);
     }
-    :where(.story-subtitle-text) {
+    .story-subtitle-text {
       font-size: 13.5px;
     }
-    :where(.story-btn) {
+    .story-btn {
       height: 32px;
       padding: 0 10px;
       font-size: 12px;
     }
-    :where(.story-btn.is-playpause) {
-      min-width: 78px;
+    .story-btn.is-playpause {
+      min-width: 76px;
     }
   }
 `;
@@ -513,6 +509,9 @@ export function ChipStoryPlayer({
   scenes,
   audioState,
   paused,
+  autoAdvance = false,
+  onToggleAutoAdvance,
+  onReplay,
   onPrev,
   onNext,
   onJumpScene,
@@ -668,7 +667,7 @@ export function ChipStoryPlayer({
                 <span className="story-seg-track">
                   {(isDone || isCurrent) && (
                     <span className="story-seg-fill">
-                      {isCurrent && !isPaused && (
+                      {isCurrent && autoAdvance && !isPaused && (
                         <span className="story-seg-sheen" aria-hidden="true" />
                       )}
                     </span>
@@ -711,11 +710,23 @@ export function ChipStoryPlayer({
               </span>
             ) : (
               <span className="story-status-badge">
-                <span>
-                  Chapter {String(safeIndex + 1).padStart(2, '0')} /{' '}
-                  {String(totalScenes).padStart(2, '0')}
-                </span>
+                <span>{autoAdvance ? 'Ready' : 'Ready when you are'}</span>
               </span>
+            )}
+            {onToggleAutoAdvance && (
+              <button
+                id="btn-story-autoadvance"
+                type="button"
+                className={`story-pace-btn ${autoAdvance ? 'is-auto' : ''}`}
+                onClick={onToggleAutoAdvance}
+                title={
+                  autoAdvance
+                    ? 'Auto-Play ON: advances after each chapter. Click for Self-Paced mode.'
+                    : 'Self-Paced: waits patiently for you to click Next. Click for Auto-Play.'
+                }
+              >
+                {autoAdvance ? 'Auto-Play' : 'Self-Paced'}
+              </button>
             )}
             <span className="story-shortcut-hint">Space · ← / →</span>
           </div>
@@ -735,26 +746,39 @@ export function ChipStoryPlayer({
               <span>Prev</span>
             </button>
 
-            <button
-              id="btn-story-playpause"
-              type="button"
-              className={`story-btn is-playpause ${isPaused ? 'is-paused' : ''}`}
-              onClick={() => onTogglePause?.()}
-              aria-pressed={isPaused}
-              title={isPaused ? 'Resume story (Space)' : 'Pause story (Space)'}
-            >
-              {isPaused ? (
-                <>
-                  <Play size={13} strokeWidth={2.3} />
-                  <span>Play</span>
-                </>
-              ) : (
-                <>
-                  <Pause size={13} strokeWidth={2.3} />
-                  <span>Pause</span>
-                </>
-              )}
-            </button>
+            {onReplay && !isSpeaking && !isPaused ? (
+              <button
+                id="btn-story-replay"
+                type="button"
+                className="story-btn is-playpause"
+                onClick={() => onReplay()}
+                title="Replay this chapter narration"
+              >
+                <Play size={13} strokeWidth={2.3} />
+                <span>Replay</span>
+              </button>
+            ) : (
+              <button
+                id="btn-story-playpause"
+                type="button"
+                className={`story-btn is-playpause ${isPaused ? 'is-paused' : ''}`}
+                onClick={() => onTogglePause?.()}
+                aria-pressed={isPaused}
+                title={isPaused ? 'Resume story (Space)' : 'Pause story (Space)'}
+              >
+                {isPaused ? (
+                  <>
+                    <Play size={13} strokeWidth={2.3} />
+                    <span>Play</span>
+                  </>
+                ) : (
+                  <>
+                    <Pause size={13} strokeWidth={2.3} />
+                    <span>Pause</span>
+                  </>
+                )}
+              </button>
+            )}
 
             <button
               id="btn-story-next"
@@ -764,9 +788,9 @@ export function ChipStoryPlayer({
                 if (onNext) onNext();
                 else if (isLast) onExit?.();
               }}
-              title={isLast ? 'Finish story and start Day 01 (Right Arrow)' : 'Next chapter (Right Arrow)'}
+              title={isLast ? 'Finish story and start Chapter 1 (Right Arrow)' : 'Next chapter (Right Arrow)'}
             >
-              <span>{isLast ? 'Start Day 01' : 'Next'}</span>
+              <span>{isLast ? 'Start Chapter 1' : 'Next'}</span>
               {isLast ? (
                 <ArrowRight size={14} strokeWidth={2.3} />
               ) : (

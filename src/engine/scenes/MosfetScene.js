@@ -7,39 +7,46 @@ import {
 } from '../materials';
 import { solveMosfet } from '../physics';
 
-function createTerminalBadge(label, sub, accentHex) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-
+function drawTerminalBadge(ctx, label, sub, accentHex) {
+  ctx.save();
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.clearRect(0, 0, 256, 128);
   // Subtle rounded glass pill
-  ctx.fillStyle = 'rgba(13, 16, 22, 0.78)';
+  ctx.fillStyle = 'rgba(13, 16, 22, 0.82)';
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.75;
   ctx.beginPath();
-  ctx.roundRect(18, 22, 220, 84, 18);
+  ctx.roundRect(14, 22, 228, 84, 18);
   ctx.fill();
   ctx.stroke();
 
   // Accent dot
   ctx.fillStyle = accentHex;
   ctx.beginPath();
-  ctx.arc(54, 64, 9, 0, Math.PI * 2);
+  ctx.arc(46, 64, 8, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = '#eef3f8';
-  ctx.font = '600 34px "Space Grotesk", sans-serif';
+  ctx.font = '600 30px "Space Grotesk", sans-serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, 78, 55);
+  ctx.fillText(label, 68, 53);
 
-  ctx.fillStyle = '#8d9baa';
-  ctx.font = '500 21px "JetBrains Mono", monospace';
-  ctx.fillText(sub, 78, 84);
+  ctx.fillStyle = '#a4b2c2';
+  ctx.font = '500 19px "JetBrains Mono", monospace';
+  ctx.fillText(sub, 68, 84);
+  ctx.restore();
+}
+
+function createTerminalBadge(label, sub, accentHex) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  drawTerminalBadge(ctx, label, sub, accentHex);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(1.15, 0.58, 1);
@@ -52,6 +59,8 @@ export class MosfetScene {
     this.materials = materials;
     this.clippingPlanes = clippingPlanes;
     this.quality = quality;
+    this.uiMode = 'focus';
+    this._tmpVec = new THREE.Vector3();
 
     this.state = { vGate: 0.25, vDrain: 1.2, polarity: 'nmos', widthNm: 650, lengthNm: 150, corner: 'tt' };
     this.physics = solveMosfet(this.state);
@@ -316,53 +325,59 @@ export class MosfetScene {
   }
 
   _updateBadgeText(badge, label, sub, accentHex) {
-    const { ctx, tex } = badge;
-    ctx.clearRect(0, 0, 256, 128);
-    ctx.fillStyle = 'rgba(13, 16, 22, 0.78)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(18, 22, 220, 84, 18);
-    ctx.fill();
-    ctx.stroke();
+    drawTerminalBadge(badge.ctx, label, sub, accentHex);
+    badge.tex.needsUpdate = true;
+  }
 
-    ctx.fillStyle = accentHex;
-    ctx.beginPath();
-    ctx.arc(54, 64, 9, 0, Math.PI * 2);
-    ctx.fill();
+  _refreshBadges() {
+    const isPmos = this.state.polarity === 'pmos';
+    const isFocus = this.uiMode === 'focus';
+    const accent = isPmos ? '#e89358' : '#4fd1e5';
+    const srcV = isPmos ? '1.80 V' : '0.00 V';
+    this._updateBadgeText(this.sourceBadge, 'Source', isFocus ? `${srcV} · In` : srcV, accent);
+    this._updateBadgeText(
+      this.gateBadge,
+      'Gate',
+      isFocus ? `${this.state.vGate.toFixed(2)} V · Valve` : `${this.state.vGate.toFixed(2)} V`,
+      '#e8a964'
+    );
+    this._updateBadgeText(
+      this.drainBadge,
+      'Drain',
+      isFocus ? `${this.state.vDrain.toFixed(2)} V · Out` : `${this.state.vDrain.toFixed(2)} V`,
+      accent
+    );
+  }
 
-    ctx.fillStyle = '#eef3f8';
-    ctx.font = '600 34px "Space Grotesk", sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, 78, 55);
-
-    ctx.fillStyle = '#9aa8b8';
-    ctx.font = '500 21px "JetBrains Mono", monospace';
-    ctx.fillText(sub, 78, 84);
-
-    tex.needsUpdate = true;
+  setUiMode(mode) {
+    const next = mode === 'studio' ? 'studio' : 'focus';
+    if (this.uiMode === next) return;
+    this.uiMode = next;
+    this._refreshBadges();
   }
 
   setState(mosfetState) {
     const prev = this.state;
+    const prevRegion = this.physics.region;
     this.state = { ...mosfetState };
     this.physics = solveMosfet(this.state);
 
-    const isPmos = this.state.polarity === 'pmos';
-    const accent = isPmos ? '#e89358' : '#4fd1e5';
+    // Immediately extinguish residual channel glow & electrons when snapped cleanly OFF
+    if (this.physics.region === 'Cutoff' && prevRegion !== 'Cutoff') {
+      this.smooth.channel = this.physics.channelStrength;
+      this.smooth.gateField = this.physics.gateField;
+    }
 
     if (
       prev.vGate !== this.state.vGate ||
       prev.vDrain !== this.state.vDrain ||
       prev.polarity !== this.state.polarity
     ) {
-      this._updateBadgeText(this.sourceBadge, 'Source', isPmos ? '1.80 V' : '0.00 V', accent);
-      this._updateBadgeText(this.gateBadge, 'Gate', `${this.state.vGate.toFixed(2)} V`, '#e8a964');
-      this._updateBadgeText(this.drainBadge, 'Drain', `${this.state.vDrain.toFixed(2)} V`, accent);
+      this._refreshBadges();
     }
   }
 
-  update(dt, elapsed) {
+  update(dt, elapsed, camera = null) {
     const p = this.physics;
     const isPmosTarget = this.state.polarity === 'pmos' ? 1 : 0;
     const lerp = Math.min(1, dt * 8.5);
@@ -385,6 +400,17 @@ export class MosfetScene {
     this.gateCap.scale.x = this.smooth.scaleL;
     this.oxideMesh.scale.x = this.smooth.scaleL;
 
+    // Distance-normalize floating terminal badges so Source, Gate & Drain match visually
+    if (camera && this.labelGroup?.visible) {
+      const badges = [this.sourceBadge.sprite, this.gateBadge.sprite, this.drainBadge.sprite];
+      for (const sp of badges) {
+        sp.getWorldPosition(this._tmpVec);
+        const dist = Math.max(3.5, camera.position.distanceTo(this._tmpVec));
+        const w = dist * 0.132;
+        sp.scale.set(w, w * 0.5, 1);
+      }
+    }
+
     // Update substrate & diffusion tints smoothly between NMOS and PMOS
     this.substrateMat.color.lerpColors(
       new THREE.Color(0x1d2530),
@@ -402,14 +428,14 @@ export class MosfetScene {
       this.smooth.isPmos
     );
 
-    // Polysilicon gate subtle charge glow
+    // Polysilicon gate subtle charge glow (only illuminates noticeably once field builds)
     const gateColor = new THREE.Color().lerpColors(
       new THREE.Color(0x2eaec9),
       new THREE.Color(0xe6914c),
       this.smooth.isPmos
     );
     this.gateMat.emissive.copy(gateColor);
-    this.gateMat.emissiveIntensity = this.smooth.gateField * 0.42;
+    this.gateMat.emissiveIntensity = Math.max(0, this.smooth.gateField - 0.12) * 0.44;
 
     // Update volumetric channel GLSL shader uniforms
     const u = this.channelMat.uniforms;
@@ -429,7 +455,7 @@ export class MosfetScene {
     this.topInversionMat.opacity = this.smooth.channel * (0.28 + 0.06 * Math.sin(elapsed * 4.0));
 
     // Electric field arrows inside SiO2 gate oxide
-    this.fieldMat.opacity = Math.max(0, (this.smooth.gateField - 0.08) * 0.85);
+    this.fieldMat.opacity = Math.max(0, (this.smooth.gateField - 0.14) * 0.85);
     this.fieldMat.color.lerpColors(
       new THREE.Color(0x7ce2f5),
       new THREE.Color(0xf2a766),
@@ -442,13 +468,18 @@ export class MosfetScene {
       a.scale.set(1, (0.45 + 0.65 * this.smooth.gateField) * pulse * flipY, 1);
     }
 
-    // Update carrier particle stream (electrons in NMOS, holes in PMOS)
+    // Update carrier particle stream — smoothly fades out when switch is OFF (zero stray particles at 0.20 V!)
     this.particleMat.color.lerpColors(
       new THREE.Color(0x63e8ff),
       new THREE.Color(0xff9b54),
       this.smooth.isPmos
     );
     this.particleMat.size = 0.22 + 0.14 * this.smooth.channel;
+    this.particleMat.opacity =
+      this.smooth.channel > 0.04 ? Math.min(0.96, this.smooth.channel * 2.4) : 0;
+    this.particles.visible = this.particleMat.opacity > 0.01;
+
+    if (!this.particles.visible) return;
 
     const posAttr = this.particles.geometry.attributes.position;
     const arr = posAttr.array;
@@ -504,8 +535,8 @@ export class MosfetScene {
 
   getDefaultCamera() {
     return {
-      pos: [5.4, 4.1, 6.2],
-      target: [0, 1.15, 0],
+      pos: [6.0, 4.45, 7.0],
+      target: [-0.32, 0.88, 0],
     };
   }
 

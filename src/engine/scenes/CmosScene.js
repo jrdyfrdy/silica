@@ -8,31 +8,35 @@ import { solveCmos } from '../physics';
 
 function createMiniPillSprite(text, colorHex) {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 96;
+  canvas.width = 512;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
 
   const draw = (t, c) => {
+    ctx.save();
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 256, 96);
-    ctx.fillStyle = 'rgba(13, 16, 22, 0.8)';
+    ctx.fillStyle = 'rgba(13, 16, 22, 0.84)';
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.75;
     ctx.beginPath();
-    ctx.roundRect(22, 16, 212, 64, 16);
+    ctx.roundRect(10, 16, 236, 64, 16);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = c;
     ctx.beginPath();
-    ctx.arc(54, 48, 8, 0, Math.PI * 2);
+    ctx.arc(38, 48, 7.5, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#eef3f8';
-    ctx.font = '600 28px "JetBrains Mono", monospace';
+    ctx.font = '600 22px "JetBrains Mono", monospace';
     ctx.textBaseline = 'middle';
-    ctx.fillText(t, 76, 49);
+    ctx.fillText(t, 56, 49);
+    ctx.restore();
     tex.needsUpdate = true;
   };
   draw(text, colorHex);
@@ -50,6 +54,8 @@ export class CmosScene {
     this.materials = materials;
     this.clippingPlanes = clippingPlanes;
     this.quality = quality;
+    this.uiMode = 'focus';
+    this._tmpVec = new THREE.Vector3();
 
     this.state = { gateType: 'inv', inputA: 0, inputB: 0, slowMo: false };
     this.solved = solveCmos(this.state);
@@ -122,18 +128,20 @@ export class CmosScene {
     plinth.receiveShadow = true;
     this.group.add(plinth);
 
-    // Rail & Output Labels
-    this.vddBadge = createMiniPillSprite('VDD 1.8V', '#e89b5a');
-    this.vddBadge.sprite.position.set(-2.65, 1.88, -2.32);
-    this.group.add(this.vddBadge.sprite);
+    // Rail & Output Labels (grouped so they cleanly fade out during 3D Spotlights)
+    this.labelGroup = new THREE.Group();
+    this.vddBadge = createMiniPillSprite('Power · 1.8V', '#e89b5a');
+    this.vddBadge.sprite.position.set(-2.55, 1.88, -2.32);
+    this.labelGroup.add(this.vddBadge.sprite);
 
-    this.gndBadge = createMiniPillSprite('GND 0.0V', '#8a99aa');
-    this.gndBadge.sprite.position.set(-2.65, 1.88, 2.32);
-    this.group.add(this.gndBadge.sprite);
+    this.gndBadge = createMiniPillSprite('Ground · 0V', '#9aa8b8');
+    this.gndBadge.sprite.position.set(-2.55, 1.88, 2.32);
+    this.labelGroup.add(this.gndBadge.sprite);
 
-    this.outBadge = createMiniPillSprite('OUT · 1', '#f0a65b');
-    this.outBadge.sprite.position.set(2.95, 2.18, 0);
-    this.group.add(this.outBadge.sprite);
+    this.outBadge = createMiniPillSprite('Output · 1', '#f0a65b');
+    this.outBadge.sprite.position.set(2.85, 2.18, 0);
+    this.labelGroup.add(this.outBadge.sprite);
+    this.group.add(this.labelGroup);
   }
 
   _buildSwitchingParticles(quality) {
@@ -364,6 +372,29 @@ export class CmosScene {
     this.cellGroup.add(beaconOrb);
   }
 
+  setLabelsVisible(visible) {
+    if (this.labelGroup) {
+      this.labelGroup.visible = Boolean(visible);
+    }
+  }
+
+  _refreshBadges() {
+    const isFocus = this.uiMode === 'focus';
+    this.vddBadge.draw(isFocus ? 'Power · 1.8V' : 'VDD 1.8V', '#e89b5a');
+    this.gndBadge.draw(isFocus ? 'Ground · 0V' : 'GND 0.0V', '#9aa8b8');
+    this.outBadge.draw(
+      isFocus ? `Output · ${this.solved.output}` : `OUT · ${this.solved.output}`,
+      this.solved.output ? '#f2a45c' : '#4fd1e5'
+    );
+  }
+
+  setUiMode(mode) {
+    const next = mode === 'studio' ? 'studio' : 'focus';
+    if (this.uiMode === next) return;
+    this.uiMode = next;
+    this._refreshBadges();
+  }
+
   setState(cmosState) {
     const prevSolved = this.solved;
     const topologyChanged = this.state.gateType !== cmosState.gateType;
@@ -378,16 +409,24 @@ export class CmosScene {
       // Trigger dramatic fleeting switching current burst!
       this.switchPulse = 1.0;
       this.pulseDirection = this.solved.output === 1 ? 1 : -1;
-      this.outBadge.draw(
-        `OUT · ${this.solved.output}`,
-        this.solved.output ? '#f2a45c' : '#4fd1e5'
-      );
+      this._refreshBadges();
     }
   }
 
-  update(dt, elapsed) {
+  update(dt, elapsed, camera = null) {
     const timeScale = this.state.slowMo ? 0.22 : 1.0;
     const effDt = dt * timeScale;
+
+    // Distance-normalize Power, Ground & Output badges so they match visually
+    if (camera && this.labelGroup?.visible) {
+      const badges = [this.vddBadge.sprite, this.gndBadge.sprite, this.outBadge.sprite];
+      for (const sp of badges) {
+        sp.getWorldPosition(this._tmpVec);
+        const dist = Math.max(3.5, camera.position.distanceTo(this._tmpVec));
+        const w = dist * 0.132;
+        sp.scale.set(w, w * 0.375, 1);
+      }
+    }
 
     // Smoothly decay transient capacitive switching current burst -> total static stillness!
     this.switchPulse = Math.max(0, this.switchPulse - effDt * 0.92);
@@ -490,8 +529,8 @@ export class CmosScene {
 
   getDefaultCamera() {
     return {
-      pos: [6.2, 5.2, 6.4],
-      target: [0.2, 0.95, 0],
+      pos: [6.7, 5.4, 7.0],
+      target: [-0.15, 0.85, 0],
     };
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { ArrowLeft, ArrowRight, Scissors, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Crosshair, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { TOUR_STEPS } from '../data/beginnerGuide';
 
 const CARD_W = 396;
@@ -14,7 +14,7 @@ function computeCardPosition(rect, placement, vw, vh) {
   if (!rect || placement === 'bottom-center') {
     return {
       left: Math.round((vw - CARD_W) / 2),
-      bottom: 102,
+      bottom: 26,
       top: 'auto',
     };
   }
@@ -62,14 +62,14 @@ export function OnboardingTour({
   active,
   stepIndex,
   mosfetGateV,
-  sliceEnabled,
+  spotlightDemoActive = false,
   voiceEnabled = true,
   isSpeaking = false,
   onToggleVoice,
   onReplayVoice,
   onStepChange,
   onTryMosfetDemo,
-  onTrySliceDemo,
+  onTrySpotlightDemo,
   onComplete,
   onSkip,
 }) {
@@ -235,8 +235,8 @@ export function OnboardingTour({
               type="button"
               className="mission-icon-btn"
               onClick={onSkip}
-              title="Skip tour (Esc)"
-              aria-label="Skip guided tour"
+              title="Close tour (Esc)"
+              aria-label="Close guided tour"
             >
               <X size={14} />
             </button>
@@ -245,6 +245,22 @@ export function OnboardingTour({
 
         <h2 className="tour-title">{step.title}</h2>
         <p className="tour-body">{step.body}</p>
+
+        {step.interactiveDemo === 'spotlightGlass' && onTrySpotlightDemo && (
+          <button
+            id="btn-tour-try-spotlight"
+            type="button"
+            className={`tour-demo-btn ${spotlightDemoActive ? 'is-on' : ''}`}
+            onClick={onTrySpotlightDemo}
+          >
+            <Crosshair size={14} strokeWidth={2.1} />
+            <span>
+              {spotlightDemoActive
+                ? 'Glass Layer Highlighted — Click to Reset'
+                : 'Try It: Highlight the Atomic Glass →'}
+            </span>
+          </button>
+        )}
 
         {step.interactiveDemo === 'toggleMosfetSwitch' && (
           <button
@@ -262,23 +278,13 @@ export function OnboardingTour({
           </button>
         )}
 
-        {step.id === 'utilities' && onTrySliceDemo && (
-          <button
-            id="btn-tour-try-slice"
-            type="button"
-            className={`tour-demo-btn ${sliceEnabled ? 'is-on' : ''}`}
-            onClick={onTrySliceDemo}
-          >
-            <Scissors size={14} strokeWidth={2.1} />
-            <span>
-              {sliceEnabled
-                ? 'X-Ray Slice Active — Click to Close Cut'
-                : 'Try It: Peek Inside with X-Ray Slice →'}
-            </span>
-          </button>
-        )}
-
-        <p className="tour-tip">{step.tip}</p>
+        <p className="tour-tip">
+          {step.interactiveDemo === 'spotlightGlass' && spotlightDemoActive
+            ? 'Look at the glowing cyan beacon and right-hand card explaining that exact glass layer — click Next whenever you are ready.'
+            : step.interactiveDemo === 'toggleMosfetSwitch' && switchIsOn
+              ? 'See the glowing cyan river of electrons light up under the Gate? Click Next to finish the quick tour.'
+              : step.tip}
+        </p>
 
         <div className="tour-footer">
           <div className="tour-dots" aria-hidden="true">
@@ -311,7 +317,7 @@ export function OnboardingTour({
               className="tour-next-btn"
               onClick={() => (isLast ? onComplete() : onStepChange(stepIndex + 1))}
             >
-              <span>{isLast ? 'Start Day 01 Lab' : 'Next'}</span>
+              <span>{isLast ? 'Start Exploring' : 'Next'}</span>
               <ArrowRight size={13} strokeWidth={2.2} />
             </button>
           </div>

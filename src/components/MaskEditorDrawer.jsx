@@ -4,18 +4,19 @@ import { analyzeMaskGrid, LAYER, MASK_COLS, MASK_ROWS } from '../engine/physics'
 import { MASK_PRESETS } from '../data/maskPresets';
 
 const LAYER_TOOLS = [
-  { id: LAYER.NWELL, label: 'nwell', color: '#215964' },
-  { id: LAYER.TAP, label: 'Tap', color: '#3ec99a' },
-  { id: LAYER.PACT, label: 'pdiff', color: '#9c5234' },
-  { id: LAYER.NACT, label: 'ndiff', color: '#267891' },
-  { id: LAYER.POLY, label: 'poly', color: '#8d9fb5' },
-  { id: LAYER.VIA, label: 'licon', color: '#dce6f2' },
-  { id: LAYER.METAL1, label: 'met1', color: '#e08a4b' },
-  { id: 0, label: 'Erase', color: 'transparent', isEraser: true },
+  { id: LAYER.NWELL, label: 'nwell', focusLabel: 'N-Well', color: '#215964' },
+  { id: LAYER.TAP, label: 'Tap', focusLabel: 'Anchor Tap', color: '#3ec99a' },
+  { id: LAYER.PACT, label: 'pdiff', focusLabel: 'Top (P+)', color: '#9c5234' },
+  { id: LAYER.NACT, label: 'ndiff', focusLabel: 'Bot (N+)', color: '#267891' },
+  { id: LAYER.POLY, label: 'poly', focusLabel: 'Gate', color: '#8d9fb5' },
+  { id: LAYER.VIA, label: 'licon', focusLabel: 'Pin', color: '#dce6f2' },
+  { id: LAYER.METAL1, label: 'met1', focusLabel: 'Copper', color: '#e08a4b' },
+  { id: 0, label: 'Erase', focusLabel: 'Erase', color: 'transparent', isEraser: true },
 ];
 
 export function MaskEditorDrawer({
   open,
+  uiMode = 'focus',
   grid,
   presetId,
   onSelectPreset,
@@ -29,6 +30,7 @@ export function MaskEditorDrawer({
 
   if (!open) return null;
 
+  const isFocus = uiMode === 'focus';
   const drcSet = new Set(analysis.drcIssues.map((i) => `${i.r},${i.c}`));
 
   const applyCell = (idx, forceToggle = false) => {
@@ -53,8 +55,12 @@ export function MaskEditorDrawer({
     >
       <div className="drawer-header">
         <div>
-          <div className="drawer-kicker">sky130A · 150 nm pitch</div>
-          <span className="drawer-title">Silicon Mask Layout</span>
+          <div className="drawer-kicker">
+            {isFocus ? 'Chip Stencil · 150 nm grid' : 'sky130A · 150 nm pitch'}
+          </div>
+          <span className="drawer-title">
+            {isFocus ? 'Paint Your Silicon Pattern' : 'Silicon Mask Layout'}
+          </span>
         </div>
         <button
           id="btn-close-mask-editor"
@@ -89,13 +95,14 @@ export function MaskEditorDrawer({
             type="button"
             className={`layer-tool ${activeTool === tool.id ? 'is-active' : ''}`}
             onClick={() => setActiveTool(tool.id)}
+            title={isFocus && tool.label !== tool.focusLabel ? `sky130A layer: ${tool.label}` : tool.label}
           >
             {tool.isEraser ? (
               <Eraser size={11} />
             ) : (
               <span className="layer-swatch" style={{ background: tool.color }} />
             )}
-            <span>{tool.label}</span>
+            <span>{isFocus ? tool.focusLabel : tool.label}</span>
           </button>
         ))}
       </div>
@@ -142,23 +149,27 @@ export function MaskEditorDrawer({
 
       <div className="mask-footer">
         <span className="mono">
-          {analysis.pmosCount}P · {analysis.nmosCount}N
+          {isFocus
+            ? `${analysis.pmosCount} Top · ${analysis.nmosCount} Bot`
+            : `${analysis.pmosCount}P · ${analysis.nmosCount}N`}
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {analysis.drcClean ? (
             <span className="drc-badge clean">
               <CheckCircle2 size={12} />
-              DRC Clean
+              {isFocus ? 'Rules Clear' : 'DRC Clean'}
             </span>
           ) : (
             <span className="drc-badge warn" title={analysis.drcIssues[0]?.message}>
               <AlertTriangle size={12} />
-              {analysis.drcIssues[0]?.code} ({analysis.drcIssues.length})
+              {isFocus
+                ? `${analysis.drcIssues.length} Rule${analysis.drcIssues.length > 1 ? 's' : ''}`
+                : `${analysis.drcIssues[0]?.code} (${analysis.drcIssues.length})`}
             </span>
           )}
           <span className={`drc-badge ${analysis.lvs.match ? 'clean' : 'warn'}`}>
-            {analysis.lvs.match ? 'LVS OK' : 'LVS'}
+            {isFocus ? (analysis.lvs.match ? 'Wiring OK' : 'Check Wiring') : analysis.lvs.match ? 'LVS OK' : 'LVS'}
           </span>
         </div>
       </div>
