@@ -372,9 +372,9 @@ export function ControlDock({
           <>
             <div className="seg-group" role="group" aria-label="CMOS gate type">
               {[
-                { id: 'inv', label: 'INV' },
-                { id: 'nand', label: 'NAND2' },
-                { id: 'nor', label: 'NOR2' },
+                { id: 'inv', label: 'INV', tip: 'Inverter (NOT gate): flips 0 → 1 and 1 → 0' },
+                { id: 'nand', label: 'NAND2', tip: 'NAND gate: outputs 0 only when BOTH A and B are 1' },
+                { id: 'nor', label: 'NOR2', tip: 'NOR gate: outputs 1 only when BOTH A and B are 0' },
               ].map((g) => (
                 <button
                   key={g.id}
@@ -382,6 +382,7 @@ export function ControlDock({
                   type="button"
                   className={`seg-btn ${state.cmos.gateType === g.id ? 'is-active' : ''}`}
                   onClick={() => onUpdateCmos({ gateType: g.id })}
+                  title={g.tip}
                 >
                   {g.label}
                 </button>
@@ -395,6 +396,7 @@ export function ControlDock({
               type="button"
               className={`logic-toggle ${state.cmos.inputA ? 'is-high' : ''}`}
               onClick={() => onUpdateCmos({ inputA: state.cmos.inputA ? 0 : 1 })}
+              title="Flip binary Input A between 0 (0V) and 1 (1.8V)"
             >
               <span>A</span>
               <span className="logic-bit">{state.cmos.inputA}</span>
@@ -406,6 +408,7 @@ export function ControlDock({
                 type="button"
                 className={`logic-toggle ${state.cmos.inputB ? 'is-high' : ''}`}
                 onClick={() => onUpdateCmos({ inputB: state.cmos.inputB ? 0 : 1 })}
+                title="Flip binary Input B between 0 (0V) and 1 (1.8V)"
               >
                 <span>B</span>
                 <span className="logic-bit">{state.cmos.inputB}</span>
@@ -414,7 +417,10 @@ export function ControlDock({
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-stat">
+            <div
+              className="dock-stat"
+              title="Live output logic bit, voltage, and Rise/Fall Skew (1.0x means equally fast rising and falling)"
+            >
               <span
                 className="dock-stat-value"
                 style={{
@@ -431,6 +437,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${sizingExpanded ? 'is-active' : ''}`}
               onClick={onToggleSizing}
+              title="Physically widen PMOS and NMOS transistors in 3D and adjust downstream wire load capacitance"
             >
               <Sliders size={13} />
               <span>Size</span>
@@ -441,7 +448,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${state.cmos.slowMo ? 'is-active' : ''}`}
               onClick={() => onUpdateCmos({ slowMo: !state.cmos.slowMo })}
-              title="Slow-Mo 0.2x switching inspection"
+              title="Slow-Mo 0.2x switching inspection to watch electrons charge or discharge the output"
             >
               <Clock size={14} strokeWidth={1.9} />
               <span>0.2×</span>
@@ -452,7 +459,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
               onClick={onToggleProbe}
-              title="Toggle Transient & VTC Noise Margin oscilloscope (W)"
+              title="Open live Transient & Noise Margin Oscilloscope (W)"
             >
               <Activity size={14} strokeWidth={1.9} />
               <span>Wave</span>
@@ -467,6 +474,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${fabPlaying ? 'is-active' : ''}`}
               onClick={onToggleFabPlay}
+              title="Auto-play all 6 microchip factory fabrication steps in sequence"
             >
               {fabPlaying ? <Pause size={14} /> : <Play size={14} />}
               <span>{fabPlaying ? 'Pause' : 'Play Fab'}</span>
@@ -484,7 +492,7 @@ export function ControlDock({
                     st.step <= state.fab.step ? 'is-reached' : ''
                   }`}
                   onClick={() => onUpdateFab({ step: st.step }, true)}
-                  title={st.title}
+                  title={`Factory Step ${st.step + 1}: ${st.title}`}
                 >
                   <span>{st.short}</span>
                   <span className="fab-step-bar" />
@@ -499,6 +507,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${maskEditorOpen ? 'is-active' : ''}`}
               onClick={onToggleMaskEditor}
+              title="Open the 2D Mask Blueprint Painter to draw real silicon layers and fix factory DRC/LVS rules"
             >
               <PenTool size={14} strokeWidth={1.9} />
               <span>Edit Mask</span>
@@ -519,6 +528,7 @@ export function ControlDock({
                     inputs: { ...state.rtl.inputs, [sig]: state.rtl.inputs[sig] ? 0 : 1 },
                   })
                 }
+                title={`Flip binary input wire ${sig.toUpperCase()} between 0 and 1`}
               >
                 <span style={{ textTransform: 'uppercase' }}>{sig}</span>
                 <span className="logic-bit">{state.rtl.inputs[sig]}</span>
@@ -533,6 +543,7 @@ export function ControlDock({
                   type="button"
                   className="dock-action-btn is-active"
                   onClick={onPulseRtlClock}
+                  title="Send one rising clock tick so the D-Flip-Flop (DFF) captures and saves the current value"
                 >
                   <Zap size={13} />
                   <span>Pulse CLK</span>
@@ -542,7 +553,10 @@ export function ControlDock({
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-stat">
+            <div
+              className="dock-stat"
+              title="Physical SkyWater 130nm logic blocks generated from your Verilog code, pipeline depth, and silicon area"
+            >
               <span className="dock-stat-value">
                 {rtlSynth.gateCount} Cells · Depth {rtlSynth.maxDepth}
               </span>
@@ -554,7 +568,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
               onClick={onToggleProbe}
-              title="Toggle GTKWave VCD Signal Waveform (W)"
+              title="Open GTKWave Digital VCD Waveform to see every wire over clock ticks (W)"
             >
               <Activity size={14} strokeWidth={1.9} />
               <span>Wave</span>
@@ -565,6 +579,7 @@ export function ControlDock({
               type="button"
               className="dock-action-btn"
               onClick={onOpenEda}
+              title="Open live Verilog Code Editor & Automated Testbench Verification Table (E)"
             >
               <Code2 size={14} />
               <span>Verilog</span>
@@ -588,7 +603,7 @@ export function ControlDock({
                       nextDrives[idx] = DRIVE_CYCLE[drv] || 1;
                       onUpdateTiming({ drives: nextDrives });
                     }}
-                    title={`Cycle ${lbl} drive strength (x1 → x2 → x4)`}
+                    title={`Click to make logic stage ${lbl} physically stronger & faster (×1 → ×2 → ×4)`}
                   >
                     <span>{lbl}</span>
                     <strong>×{drv}</strong>
@@ -606,28 +621,36 @@ export function ControlDock({
               onClick={() =>
                 onUpdateTiming({ holdBuffers: (state.timing.holdBuffers + 1) % 3 })
               }
-              title="Insert/cycle Hold-Fix delay buffers (dlygate4sd3_1)"
+              title="Add slow Hold-Fix delay buffers to stop fast signals from arriving too early"
             >
               <span>Hold Buf: {state.timing.holdBuffers}</span>
             </button>
 
             <div className="seg-group" role="group" aria-label="Timing corner">
-              {['ss', 'tt', 'ff'].map((c) => (
+              {[
+                { id: 'ss', tip: 'Slow-Hot corner (100°C, 1.6V) — worst case for Setup violations' },
+                { id: 'tt', tip: 'Typical room-temperature silicon (25°C, 1.8V)' },
+                { id: 'ff', tip: 'Fast-Cold corner (-40°C, 1.95V) — worst case for Hold violations' },
+              ].map((c) => (
                 <button
-                  key={c}
-                  id={`btn-sta-corner-${c}`}
+                  key={c.id}
+                  id={`btn-sta-corner-${c.id}`}
                   type="button"
-                  className={`seg-btn ${state.timing.corner === c ? 'is-active' : ''}`}
-                  onClick={() => onUpdateTiming({ corner: c })}
+                  className={`seg-btn ${state.timing.corner === c.id ? 'is-active' : ''}`}
+                  onClick={() => onUpdateTiming({ corner: c.id })}
+                  title={c.tip}
                 >
-                  {c.toUpperCase()}
+                  {c.id.toUpperCase()}
                 </button>
               ))}
             </div>
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-stat">
+            <div
+              className="dock-stat"
+              title="Setup Slack (S) and Hold Slack (H) in picoseconds — both must be >= 0 ps for a chip to work reliably!"
+            >
               <span
                 className="dock-stat-value"
                 style={{
@@ -651,7 +674,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${sizingExpanded ? 'is-active' : ''}`}
               onClick={onToggleSizing}
-              title="Adjust Clock Period, Useful Clock Skew, PLL Jitter, and Fast-Path"
+              title="Adjust Clock Period, Useful Clock Skew serpentine coil, PLL Jitter, and Fast-Path mode"
             >
               <Sliders size={13} strokeWidth={1.9} />
               <span>Skew</span>
@@ -662,7 +685,7 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
               onClick={onToggleProbe}
-              title="Toggle OpenSTA Launch-to-Capture Waveform (W)"
+              title="Open OpenSTA Setup & Hold Launch-to-Capture Timing Diagram (W)"
             >
               <Activity size={14} strokeWidth={1.9} />
               <span>Wave</span>
@@ -674,9 +697,9 @@ export function ControlDock({
           <>
             <div className="seg-group" role="group" aria-label="6T SRAM operating mode">
               {[
-                { id: 'hold', label: 'HOLD' },
-                { id: 'read', label: 'READ' },
-                { id: 'write', label: 'WRITE' },
+                { id: 'hold', label: 'HOLD', tip: 'Hold mode: Wordline OFF, memory cell safely retains its stored bit' },
+                { id: 'read', label: 'READ', tip: 'Read mode: Wordline ON, bitlines sense the stored bit (watch for Read Upset if CR is too small!)' },
+                { id: 'write', label: 'WRITE', tip: 'Write mode: Bitlines overpower the cell to flip its stored bit (fails if PR is too large!)' },
               ].map((m) => (
                 <button
                   key={m.id}
@@ -692,6 +715,7 @@ export function ControlDock({
                       : ''
                   }`}
                   onClick={() => onUpdateSram({ op: m.id })}
+                  title={m.tip}
                 >
                   {m.label}
                 </button>
@@ -703,7 +727,7 @@ export function ControlDock({
               type="button"
               className={`logic-toggle ${state.sram.storedBit ? 'is-high' : ''}`}
               onClick={() => onUpdateSram({ storedBit: state.sram.storedBit ? 0 : 1 })}
-              title="Toggle stored bit (Q = 0 or 1)"
+              title="Flip the binary bit stored inside this 6-transistor memory cell (Q = 0 or 1)"
             >
               <span>Q</span>
               <span className="logic-bit">{state.sram.storedBit}</span>
@@ -711,7 +735,11 @@ export function ControlDock({
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-field" style={{ minWidth: 110 }}>
+            <div
+              className="dock-field"
+              style={{ minWidth: 110 }}
+              title="Cell Ratio (Pull-Down / Access width): higher CR prevents accidental Read Upsets"
+            >
               <div className="dock-field-head">
                 <label htmlFor="slider-sram-cr" className="dock-label">
                   Cell Ratio (CR)
@@ -730,7 +758,11 @@ export function ControlDock({
               />
             </div>
 
-            <div className="dock-field" style={{ minWidth: 110 }}>
+            <div
+              className="dock-field"
+              style={{ minWidth: 110 }}
+              title="Pull-Up Ratio (PMOS / Access width): lower PR makes it easier to Write a new bit into the cell"
+            >
               <div className="dock-field-head">
                 <label htmlFor="slider-sram-pr" className="dock-label">
                   Pull-Up (PR)
@@ -757,6 +789,7 @@ export function ControlDock({
                   type="button"
                   className={`seg-btn ${state.sram.corner === c ? 'is-active' : ''}`}
                   onClick={() => onUpdateSram({ corner: c })}
+                  title={`Test 6T SRAM stability at ${c.toUpperCase()} factory & temperature corner`}
                 >
                   {c.toUpperCase()}
                 </button>
@@ -765,7 +798,10 @@ export function ControlDock({
 
             <span className="dock-divider" aria-hidden="true" />
 
-            <div className="dock-stat">
+            <div
+              className="dock-stat"
+              title="Read Static Noise Margin (R) and Write Margin (W) in millivolts — larger values mean rock-solid memory!"
+            >
               <span
                 className="dock-stat-value"
                 style={{

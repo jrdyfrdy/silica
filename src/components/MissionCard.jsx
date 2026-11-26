@@ -7,6 +7,7 @@ import {
   Check,
   Circle,
   HelpCircle,
+  Volume2,
 } from 'lucide-react';
 import { LABS } from '../data/curriculum';
 
@@ -18,6 +19,7 @@ export function MissionCard({
   collapsed,
   onToggleCollapse,
   onToggleMode,
+  onSpeakLab,
   onOpenBeginnerGuide,
   onOpenDeepDive,
   onNextLab,
@@ -71,16 +73,30 @@ export function MissionCard({
               </>
             )}
           </div>
-          <button
-            id="btn-collapse-guide"
-            type="button"
-            className="mission-icon-btn"
-            onClick={() => onToggleCollapse(true)}
-            title="Minimize lab card"
-            aria-label="Minimize lab card"
-          >
-            <Minimize2 size={13} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+            {onSpeakLab && (
+              <button
+                id="btn-narrate-lab"
+                type="button"
+                className="mission-icon-btn"
+                onClick={onSpeakLab}
+                title="Listen to this lab goal explained aloud"
+                aria-label="Listen to lab narration"
+              >
+                <Volume2 size={13} />
+              </button>
+            )}
+            <button
+              id="btn-collapse-guide"
+              type="button"
+              className="mission-icon-btn"
+              onClick={() => onToggleCollapse(true)}
+              title="Minimize lab card"
+              aria-label="Minimize lab card"
+            >
+              <Minimize2 size={13} />
+            </button>
+          </div>
         </div>
 
         <h2 className="mission-title">{activeLab.title}</h2>

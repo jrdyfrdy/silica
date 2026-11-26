@@ -11,6 +11,13 @@ import { WORKBENCHES } from '../src/data/chapters.js';
 import { LABS, MODULES } from '../src/data/curriculum.js';
 import { GLOSSARY_TERMS, TOUR_STEPS, WORKBENCH_GUIDES } from '../src/data/beginnerGuide.js';
 import {
+  CHIP_STORY_SCENES,
+  EVENT_NARRATIONS,
+  TOUR_NARRATIONS,
+  WORKBENCH_NARRATIONS,
+} from '../src/data/narrationScripts.js';
+import { sanitizeForSpeech, splitIntoSpeechChunks } from '../src/engine/narrator.js';
+import {
   createBlankMask,
   createInverterMask,
   createLatchupBugMask,
@@ -370,6 +377,55 @@ test('Beginner Onboarding: 8 interactive tour steps, all 7 workbench guides & 30
   assert.ok(GLOSSARY_TERMS.length >= 30);
   for (const t of GLOSSARY_TERMS) {
     assert.ok(t.term && t.short && t.category && t.plain && t.analogy);
+  }
+});
+
+/* ==================== 11. VOICE NARRATION ENGINE & 7-CHAPTER 3D CHIP STORY ==================== */
+test('Voice Narrator: speech sanitization, <=190 char Chrome-safe chunking, all tour/workbench/story scripts', () => {
+  const spoken = sanitizeForSpeech(
+    'Raise `V_GS` across SiO₂ on sky130A (2.35 µm²) so OpenSTA checks Q̄ and 6T SRAM!'
+  );
+  assert.ok(spoken.includes('gate-to-source voltage'), spoken);
+  assert.ok(spoken.includes('silicon dioxide'), spoken);
+  assert.ok(spoken.includes('SkyWater 130 nanometer'), spoken);
+  assert.ok(spoken.includes('square micrometers'), spoken);
+  assert.ok(spoken.includes('Open S-T-A'), spoken);
+  assert.ok(spoken.includes('Q-bar'), spoken);
+  assert.ok(spoken.includes('S-RAM'), spoken);
+  assert.ok(!spoken.includes('`'), spoken);
+
+  for (const step of TOUR_STEPS) {
+    const script = TOUR_NARRATIONS[step.id];
+    assert.ok(script && script.length > 40, `Missing TOUR_NARRATIONS for ${step.id}`);
+    const chunks = splitIntoSpeechChunks(sanitizeForSpeech(script));
+    assert.ok(chunks.length >= 1);
+    for (const c of chunks) assert.ok(c.length <= 190, `Chunk too long: ${c.length}`);
+  }
+
+  for (const wb of WORKBENCHES) {
+    const script = WORKBENCH_NARRATIONS[wb.id];
+    assert.ok(script && script.length > 60, `Missing WORKBENCH_NARRATIONS for ${wb.id}`);
+  }
+
+  const requiredEvents = [
+    'firstMosfetOn',
+    'firstSramUpset',
+    'firstHoldViol',
+    'firstUvLitho',
+    'firstSlice',
+    'firstSignOff',
+  ];
+  for (const key of requiredEvents) {
+    assert.ok(EVENT_NARRATIONS[key] && EVENT_NARRATIONS[key].length > 30, `Missing EVENT_NARRATIONS.${key}`);
+  }
+
+  assert.equal(CHIP_STORY_SCENES.length, 7);
+  const wbSet = new Set(WORKBENCHES.map((w) => w.id));
+  for (const scene of CHIP_STORY_SCENES) {
+    assert.ok(wbSet.has(scene.chapter), `Invalid story chapter: ${scene.chapter}`);
+    assert.ok(scene.kicker && scene.title && scene.script && scene.statePatch);
+    assert.ok(Array.isArray(scene.cameraPose?.pos) && scene.cameraPose.pos.length === 3);
+    assert.ok(Array.isArray(scene.cameraPose?.target) && scene.cameraPose.target.length === 3);
   }
 });
 

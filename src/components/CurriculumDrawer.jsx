@@ -51,6 +51,34 @@ export function CurriculumDrawer({
         <div className="mastery-bar-track">
           <div className="mastery-bar-fill" style={{ width: `${pct}%` }} />
         </div>
+        <div className="skill-domains-row" aria-label="7-domain silicon engineering mastery">
+          {MODULES.map((mod) => {
+            const modLabs = LABS.filter((l) => l.moduleId === mod.id);
+            const modDone = modLabs.filter((l) => completedLabIds.has(l.id)).length;
+            const modPct = modLabs.length ? Math.round((modDone / modLabs.length) * 100) : 0;
+            const shortNames = {
+              m1: 'Dev',
+              m2: 'CMOS',
+              m3: 'Mask',
+              m4: 'RTL',
+              m5: 'STA',
+              m6: 'SRAM',
+              m7: 'Die',
+            };
+            return (
+              <div
+                key={mod.id}
+                className="skill-domain-cell"
+                title={`${mod.title}: ${modDone}/${modLabs.length} labs (${modPct}%)`}
+              >
+                <div className="skill-domain-track">
+                  <div className="skill-domain-fill" style={{ width: `${modPct}%` }} />
+                </div>
+                <span className="skill-domain-lbl mono">{shortNames[mod.id] || mod.number}</span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       <div className="drawer-scroll">

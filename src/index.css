@@ -160,7 +160,7 @@ button {
 }
 
 .intro-content {
-  max-width: 548px;
+  max-width: 680px;
   pointer-events: auto;
   animation: fadeSlideUp 0.8s var(--ease-out) both;
 }
@@ -189,13 +189,13 @@ button {
   line-height: 1.58;
   color: var(--text-secondary);
   margin-bottom: 30px;
-  max-width: 410px;
+  max-width: 440px;
 }
 
 .intro-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -204,7 +204,7 @@ button {
   align-items: center;
   gap: 9px;
   height: 44px;
-  padding: 0 22px;
+  padding: 0 20px;
   border-radius: var(--radius-pill);
   background: var(--text-primary);
   color: #0b0e13;
@@ -229,14 +229,14 @@ button {
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: var(--radius-pill);
   background: var(--surface-glass);
   backdrop-filter: blur(16px);
   border: 1px solid var(--hairline-strong);
   color: var(--text-primary);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 13.5px;
   transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -1895,9 +1895,10 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--accent-silicon);
 }
 
@@ -2196,6 +2197,74 @@ button {
   font-weight: 500;
 }
 
+.inspector-footer {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--hairline);
+}
+
+.tour-voice-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--hairline);
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.tour-voice-pill:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tour-voice-pill.is-speaking {
+  color: var(--accent-silicon);
+  background: var(--accent-silicon-soft);
+  border-color: rgba(79, 209, 229, 0.36);
+}
+
+.skill-domains-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+
+.skill-domain-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.skill-domain-track {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.skill-domain-fill {
+  height: 100%;
+  background: var(--accent-silicon);
+  transition: width 0.35s var(--ease-out);
+}
+
+.skill-domain-lbl {
+  font-size: 9px;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
 /* ---------- Responsive Cleanroom Breakpoints ---------- */
 
 @media (max-width: 1480px) {
@@ -2205,15 +2274,36 @@ button {
     left: 22px;
     bottom: auto;
   }
+
+  .top-bar {
+    gap: 10px;
+  }
+
+  .utility-cluster {
+    gap: 6px;
+  }
+
+  .util-btn {
+    padding: 0 11px;
+  }
 }
 
-@media (max-width: 1260px) {
+@media (max-width: 1360px) {
   .chapter-tab .chapter-num {
     display: none;
   }
 
   .chapter-tab {
-    padding: 0 9px;
+    padding: 0 8.5px;
+    font-size: 12px;
+  }
+
+  .util-btn .util-label {
+    display: none;
+  }
+
+  .util-btn {
+    padding: 0 11px;
   }
 }
 

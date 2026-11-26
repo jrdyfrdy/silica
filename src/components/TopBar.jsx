@@ -10,6 +10,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { WORKBENCHES } from '../data/chapters';
+import { NarratorMenuButton } from './NarratorControl';
 
 const QUALITY_OPTIONS = [
   { id: 'balanced', name: 'Balanced', desc: 'Crisp PBR · Fast on laptops' },
@@ -32,6 +33,15 @@ export function TopBar({
   onOpenHelp,
   sliceEnabled,
   onToggleSlice,
+  audioState,
+  voices,
+  onToggleVoice,
+  onToggleSfx,
+  onChangeSpeechRate,
+  onSelectVoice,
+  onReplayNarration,
+  onStopNarration,
+  onStartStory,
   onShare,
   onResetCamera,
   quality,
@@ -140,6 +150,18 @@ export function TopBar({
           <Scissors size={14} strokeWidth={1.9} />
           <span className="util-label">Slice</span>
         </button>
+
+        <NarratorMenuButton
+          audioState={audioState}
+          voices={voices}
+          onToggleVoice={onToggleVoice}
+          onToggleSfx={onToggleSfx}
+          onChangeRate={onChangeSpeechRate}
+          onSelectVoice={onSelectVoice}
+          onReplay={onReplayNarration}
+          onStop={onStopNarration}
+          onStartStory={onStartStory}
+        />
 
         <button
           id="btn-help-tour"

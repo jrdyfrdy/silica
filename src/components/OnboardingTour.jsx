@@ -1,8 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
-import { ArrowLeft, ArrowRight, Sparkles, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Scissors, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { TOUR_STEPS } from '../data/beginnerGuide';
 
-const CARD_W = 392;
+const CARD_W = 396;
 const CARD_EST_H = 248;
 const PAD = 10;
 
@@ -62,8 +62,14 @@ export function OnboardingTour({
   active,
   stepIndex,
   mosfetGateV,
+  sliceEnabled,
+  voiceEnabled = true,
+  isSpeaking = false,
+  onToggleVoice,
+  onReplayVoice,
   onStepChange,
   onTryMosfetDemo,
+  onTrySliceDemo,
   onComplete,
   onSkip,
 }) {
@@ -211,16 +217,30 @@ export function OnboardingTour({
             <Sparkles size={11} strokeWidth={2.1} color="#4fd1e5" />
             {step.kicker}
           </span>
-          <button
-            id="btn-tour-skip"
-            type="button"
-            className="mission-icon-btn"
-            onClick={onSkip}
-            title="Skip tour (Esc)"
-            aria-label="Skip guided tour"
-          >
-            <X size={14} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+            {onReplayVoice && (
+              <button
+                id="btn-tour-voice"
+                type="button"
+                className={`tour-voice-pill ${isSpeaking ? 'is-speaking' : ''}`}
+                onClick={() => (voiceEnabled ? onReplayVoice() : onToggleVoice?.())}
+                title={voiceEnabled ? 'Replay voice narration for this step' : 'Enable voice narration'}
+              >
+                {voiceEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
+                <span>{voiceEnabled ? (isSpeaking ? 'Speaking' : 'Listen') : 'Muted'}</span>
+              </button>
+            )}
+            <button
+              id="btn-tour-skip"
+              type="button"
+              className="mission-icon-btn"
+              onClick={onSkip}
+              title="Skip tour (Esc)"
+              aria-label="Skip guided tour"
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
 
         <h2 className="tour-title">{step.title}</h2>
@@ -238,6 +258,22 @@ export function OnboardingTour({
               {switchIsOn
                 ? 'Switch is ON (1.45 V) — Click to Turn OFF'
                 : 'Try It: Turn Switch ON (1.45 V) →'}
+            </span>
+          </button>
+        )}
+
+        {step.id === 'utilities' && onTrySliceDemo && (
+          <button
+            id="btn-tour-try-slice"
+            type="button"
+            className={`tour-demo-btn ${sliceEnabled ? 'is-on' : ''}`}
+            onClick={onTrySliceDemo}
+          >
+            <Scissors size={14} strokeWidth={2.1} />
+            <span>
+              {sliceEnabled
+                ? 'X-Ray Slice Active — Click to Close Cut'
+                : 'Try It: Peek Inside with X-Ray Slice →'}
             </span>
           </button>
         )}

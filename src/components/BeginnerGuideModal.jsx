@@ -8,6 +8,8 @@ import {
   Eye,
   Search,
   Check,
+  Volume2,
+  Film,
 } from 'lucide-react';
 import {
   GLOSSARY_CATEGORIES,
@@ -23,6 +25,8 @@ export function BeginnerGuideModal({
   isAutoWelcome = false,
   autoWorkbenchIntros = true,
   onToggleAutoIntros,
+  onSpeakPrimer,
+  onStartStory,
   onStartTour,
   onClose,
 }) {
@@ -70,15 +74,30 @@ export function BeginnerGuideModal({
               {activeTab === 'workbench' ? guide.headline : 'VLSI Glossary (A–Z)'}
             </h2>
           </div>
-          <button
-            id="btn-close-beginner-guide"
-            type="button"
-            className="mission-icon-btn"
-            onClick={onClose}
-            aria-label="Close beginner guide"
-          >
-            <X size={16} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {activeTab === 'workbench' && onSpeakPrimer && (
+              <button
+                id="btn-narrate-primer"
+                type="button"
+                className="dock-action-btn"
+                style={{ height: 30, padding: '0 11px', fontSize: 11.5 }}
+                onClick={onSpeakPrimer}
+                title="Listen to this workbench introduction aloud"
+              >
+                <Volume2 size={13} />
+                <span>Listen</span>
+              </button>
+            )}
+            <button
+              id="btn-close-beginner-guide"
+              type="button"
+              className="mission-icon-btn"
+              onClick={onClose}
+              aria-label="Close beginner guide"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Clean 2-Tab Switcher: This Workbench Guide vs Searchable Glossary */}
@@ -215,20 +234,36 @@ export function BeginnerGuideModal({
         </div>
 
         <div className="drawer-footer-bar">
-          <button
-            id="btn-replay-tour"
-            type="button"
-            className="dock-action-btn"
-            onClick={onStartTour}
-          >
-            <Compass size={13} />
-            <span>Replay Interactive UI Tour</span>
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              id="btn-replay-tour"
+              type="button"
+              className="dock-action-btn"
+              style={{ height: 32, padding: '0 11px', fontSize: 12 }}
+              onClick={onStartTour}
+            >
+              <Compass size={13} />
+              <span>UI Tour</span>
+            </button>
+            {onStartStory && (
+              <button
+                id="btn-guide-start-story"
+                type="button"
+                className="dock-action-btn"
+                style={{ height: 32, padding: '0 11px', fontSize: 12 }}
+                onClick={onStartStory}
+              >
+                <Film size={13} />
+                <span>3D Chip Story</span>
+              </button>
+            )}
+          </div>
 
           <button
             id="btn-guide-got-it"
             type="button"
             className="dock-action-btn is-active"
+            style={{ height: 32, padding: '0 13px', fontSize: 12 }}
             onClick={onClose}
           >
             {isAutoWelcome ? <Check size={13} /> : <BookOpen size={13} />}

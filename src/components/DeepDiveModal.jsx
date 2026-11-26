@@ -1,4 +1,4 @@
-import { X, Terminal, Copy, Check, Lightbulb, HelpCircle } from 'lucide-react';
+import { X, Terminal, Copy, Check, Lightbulb, HelpCircle, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { WORKBENCH_GUIDES } from '../data/beginnerGuide';
 
@@ -15,7 +15,7 @@ function renderInlineCode(text) {
   );
 }
 
-export function DeepDiveModal({ open, lab, onOpenGlossary, onClose }) {
+export function DeepDiveModal({ open, lab, onSpeakDeepDive, onOpenGlossary, onClose }) {
   const [copied, setCopied] = useState(false);
 
   if (!open || !lab || !lab.deepDive) return null;
@@ -53,15 +53,35 @@ export function DeepDiveModal({ open, lab, onOpenGlossary, onClose }) {
             </div>
             <h2 className="deep-dive-title">{lab.title}</h2>
           </div>
-          <button
-            id="btn-close-deep-dive"
-            type="button"
-            className="mission-icon-btn"
-            onClick={onClose}
-            aria-label="Close deep dive"
-          >
-            <X size={16} />
-          </button>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            {onSpeakDeepDive && (
+              <button
+                id="btn-narrate-deepdive"
+                type="button"
+                className="dock-action-btn"
+                style={{ height: 30, padding: '0 11px', fontSize: 11.5 }}
+                onClick={() =>
+                  onSpeakDeepDive(
+                    `${lab.title}. ${primer ? primer.everydayAnalogy : ''} ${dd.concept} ${dd.industryNote}`,
+                    `Deep Dive · ${lab.title}`
+                  )
+                }
+                title="Listen to this concept explained aloud"
+              >
+                <Volume2 size={13} />
+                <span>Listen</span>
+              </button>
+            )}
+            <button
+              id="btn-close-deep-dive"
+              type="button"
+              className="mission-icon-btn"
+              onClick={onClose}
+              aria-label="Close deep dive"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
         {primer && (
