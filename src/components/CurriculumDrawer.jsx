@@ -21,12 +21,12 @@ export function CurriculumDrawer({
     <aside
       id="curriculum-drawer"
       className="side-drawer side-drawer-left glass-surface"
-      aria-label="14-Day SkyWater 130nm VLSI Curriculum"
+      aria-label="21-Day SkyWater 130nm VLSI Curriculum"
     >
       <div className="drawer-header">
         <div>
-          <div className="drawer-kicker">SkyWater 130nm · Bootcamp</div>
-          <h2 className="drawer-title">14-Day Silicon Curriculum</h2>
+          <div className="drawer-kicker">SkyWater 130nm · 42 Labs</div>
+          <h2 className="drawer-title">21-Day Silicon Curriculum</h2>
         </div>
         <button
           id="btn-close-curriculum"

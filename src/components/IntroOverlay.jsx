@@ -10,11 +10,11 @@ export function IntroOverlay({ visible, completedCount, totalCount, onStartGuide
       aria-hidden={!visible}
     >
       <div className="intro-content">
-        <p className="intro-kicker">SkyWater 130nm · 14-Day Interactive VLSI Studio</p>
+        <p className="intro-kicker">SkyWater 130nm · 21-Day Full-Stack Silicon Academy</p>
         <h1 className="intro-title">SILICA</h1>
         <p className="intro-subtitle">
-          Master real silicon engineering from doped MOSFETs and CMOS sizing through sky130A
-          mask DRC/LVS, Verilog RTL synthesis, OpenSTA timing closure, and GDSII tapeout.
+          Master real silicon engineering from doped MOSFETs and CMOS noise margins through sky130A
+          DRC/Graph-LVS, Verilog testbenches, OpenSTA closure, 6T SRAM bitcells, and GDSII tapeout.
         </p>
         <div className="intro-actions">
           <button

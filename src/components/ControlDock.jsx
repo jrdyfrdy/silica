@@ -20,6 +20,7 @@ export function ControlDock({
   cmosSolved,
   rtlSynth,
   timingSolved,
+  sramSolved,
   dieMetrics,
   probeOpen,
   onToggleProbe,
@@ -36,11 +37,12 @@ export function ControlDock({
   onUpdateRtl,
   onPulseRtlClock,
   onUpdateTiming,
+  onUpdateSram,
   onUpdateDie,
 }) {
   return (
     <div className="dock-stack">
-      {/* Progressive Secondary Sizing Strip (ONLY shown on demand / W-L & PVT labs — zero default clutter!) */}
+      {/* Progressive Secondary Sizing Strip (ONLY shown on demand / W-L, PVT, Skew & Jitter labs) */}
       {chapter === 'mosfet' && sizingExpanded && (
         <div id="mosfet-sizing-strip" className="control-subdock glass-surface">
           <div className="dock-field" style={{ minWidth: 132 }}>
@@ -95,6 +97,15 @@ export function ControlDock({
                 {c.toUpperCase()}
               </button>
             ))}
+          </div>
+
+          <span className="dock-divider" aria-hidden="true" />
+
+          <div className="dock-stat">
+            <span className="dock-stat-value">
+              {Math.round(mosfetPhysics.dibl_mV)} mV · {Math.round(mosfetPhysics.subthresholdSlope_mVdec)} mV/dec
+            </span>
+            <span className="dock-stat-label">DIBL · Subth Slope</span>
           </div>
         </div>
       )}
@@ -162,10 +173,91 @@ export function ControlDock({
 
           <div className="dock-stat">
             <span className="dock-stat-value">
-              {Math.round(cmosSolved.tpAvg_ps)} ps · {cmosSolved.skewRatio.toFixed(2)}×
+              {Math.round(cmosSolved.tpAvg_ps)} ps · {Math.round(cmosSolved.switchingEnergy_fJ)} fJ
             </span>
-            <span className="dock-stat-label">Avg Delay · Skew</span>
+            <span className="dock-stat-label">
+              Delay · Energy · NM {Math.min(cmosSolved.nmL_V, cmosSolved.nmH_V).toFixed(2)}V
+            </span>
           </div>
+        </div>
+      )}
+
+      {chapter === 'timing' && sizingExpanded && (
+        <div id="timing-clock-strip" className="control-subdock glass-surface">
+          <div className="dock-field" style={{ minWidth: 124 }}>
+            <div className="dock-field-head">
+              <label htmlFor="slider-sta-period" className="dock-label">
+                Period T_clk
+              </label>
+              <span className="dock-readout silicon">{state.timing.clockPeriodPs} ps</span>
+            </div>
+            <input
+              id="slider-sta-period"
+              className="tactile-slider"
+              type="range"
+              min="1050"
+              max="1800"
+              step="10"
+              value={state.timing.clockPeriodPs}
+              onChange={(e) => onUpdateTiming({ clockPeriodPs: parseInt(e.target.value, 10) })}
+            />
+          </div>
+
+          <div className="dock-field" style={{ minWidth: 124 }}>
+            <div className="dock-field-head">
+              <label htmlFor="slider-sta-skew" className="dock-label">
+                Clock Skew
+              </label>
+              <span
+                className={`dock-readout ${state.timing.clockSkewPs >= 0 ? 'copper' : 'silicon'}`}
+              >
+                {state.timing.clockSkewPs >= 0 ? '+' : ''}
+                {state.timing.clockSkewPs} ps
+              </span>
+            </div>
+            <input
+              id="slider-sta-skew"
+              className="tactile-slider"
+              type="range"
+              min="-150"
+              max="240"
+              step="10"
+              value={state.timing.clockSkewPs}
+              onChange={(e) => onUpdateTiming({ clockSkewPs: parseInt(e.target.value, 10) })}
+            />
+          </div>
+
+          <div className="dock-field" style={{ minWidth: 112 }}>
+            <div className="dock-field-head">
+              <label htmlFor="slider-sta-jitter" className="dock-label">
+                PLL Jitter
+              </label>
+              <span className="dock-readout">{state.timing.clockJitterPs || 0} ps</span>
+            </div>
+            <input
+              id="slider-sta-jitter"
+              className="tactile-slider"
+              type="range"
+              min="0"
+              max="120"
+              step="10"
+              value={state.timing.clockJitterPs || 0}
+              onChange={(e) => onUpdateTiming({ clockJitterPs: parseInt(e.target.value, 10) })}
+            />
+          </div>
+
+          <span className="dock-divider" aria-hidden="true" />
+
+          <button
+            id="btn-sta-fastpath"
+            type="button"
+            className={`dock-action-btn ${state.timing.fastPathMode ? 'is-active' : ''}`}
+            onClick={() => onUpdateTiming({ fastPathMode: !state.timing.fastPathMode })}
+            title="Toggle Short/Fast Path mode to stress Hold violations"
+          >
+            <Zap size={13} />
+            <span>Fast-Path</span>
+          </button>
         </div>
       )}
 
@@ -349,9 +441,10 @@ export function ControlDock({
               type="button"
               className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
               onClick={onToggleProbe}
+              title="Toggle Transient & VTC Noise Margin oscilloscope (W)"
             >
               <Activity size={14} strokeWidth={1.9} />
-              <span>VTC</span>
+              <span>Wave</span>
             </button>
           </>
         )}
@@ -446,6 +539,17 @@ export function ControlDock({
             </div>
 
             <button
+              id="btn-toggle-rtl-wave"
+              type="button"
+              className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
+              onClick={onToggleProbe}
+              title="Toggle GTKWave VCD Signal Waveform (W)"
+            >
+              <Activity size={14} strokeWidth={1.9} />
+              <span>Wave</span>
+            </button>
+
+            <button
               id="btn-rtl-edit-verilog"
               type="button"
               className="dock-action-btn"
@@ -530,6 +634,154 @@ export function ControlDock({
                 T_clk {state.timing.clockPeriodPs}ps · {timingSolved.totalAreaUm2.toFixed(0)}µm²
               </span>
             </div>
+
+            <button
+              id="btn-sta-timing-strip"
+              type="button"
+              className={`dock-action-btn ${sizingExpanded ? 'is-active' : ''}`}
+              onClick={onToggleSizing}
+              title="Adjust Clock Period, Useful Clock Skew, PLL Jitter, and Fast-Path"
+            >
+              <Sliders size={13} strokeWidth={1.9} />
+              <span>Skew</span>
+            </button>
+
+            <button
+              id="btn-toggle-timing-wave"
+              type="button"
+              className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
+              onClick={onToggleProbe}
+              title="Toggle OpenSTA Launch-to-Capture Waveform (W)"
+            >
+              <Activity size={14} strokeWidth={1.9} />
+              <span>Wave</span>
+            </button>
+          </>
+        )}
+
+        {chapter === 'sram' && sramSolved && (
+          <>
+            <div className="seg-group" role="group" aria-label="6T SRAM operating mode">
+              {[
+                { id: 'hold', label: 'HOLD' },
+                { id: 'read', label: 'READ' },
+                { id: 'write', label: 'WRITE' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  id={`btn-sram-op-${m.id}`}
+                  type="button"
+                  className={`seg-btn ${
+                    state.sram.op === m.id
+                      ? m.id === 'write'
+                        ? 'is-active-copper'
+                        : m.id === 'read'
+                          ? 'is-active-silicon'
+                          : 'is-active'
+                      : ''
+                  }`}
+                  onClick={() => onUpdateSram({ op: m.id })}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              id="btn-sram-bit"
+              type="button"
+              className={`logic-toggle ${state.sram.storedBit ? 'is-high' : ''}`}
+              onClick={() => onUpdateSram({ storedBit: state.sram.storedBit ? 0 : 1 })}
+              title="Toggle stored bit (Q = 0 or 1)"
+            >
+              <span>Q</span>
+              <span className="logic-bit">{state.sram.storedBit}</span>
+            </button>
+
+            <span className="dock-divider" aria-hidden="true" />
+
+            <div className="dock-field" style={{ minWidth: 110 }}>
+              <div className="dock-field-head">
+                <label htmlFor="slider-sram-cr" className="dock-label">
+                  Cell Ratio (CR)
+                </label>
+                <span className="dock-readout silicon">{state.sram.cellRatio.toFixed(2)}×</span>
+              </div>
+              <input
+                id="slider-sram-cr"
+                className="tactile-slider"
+                type="range"
+                min="0.8"
+                max="2.4"
+                step="0.05"
+                value={state.sram.cellRatio}
+                onChange={(e) => onUpdateSram({ cellRatio: parseFloat(e.target.value) })}
+              />
+            </div>
+
+            <div className="dock-field" style={{ minWidth: 110 }}>
+              <div className="dock-field-head">
+                <label htmlFor="slider-sram-pr" className="dock-label">
+                  Pull-Up (PR)
+                </label>
+                <span className="dock-readout copper">{state.sram.pullUpRatio.toFixed(2)}×</span>
+              </div>
+              <input
+                id="slider-sram-pr"
+                className="tactile-slider"
+                type="range"
+                min="0.5"
+                max="1.6"
+                step="0.05"
+                value={state.sram.pullUpRatio}
+                onChange={(e) => onUpdateSram({ pullUpRatio: parseFloat(e.target.value) })}
+              />
+            </div>
+
+            <div className="seg-group" role="group" aria-label="SRAM PVT corner">
+              {['tt', 'ss', 'ff'].map((c) => (
+                <button
+                  key={c}
+                  id={`btn-sram-corner-${c}`}
+                  type="button"
+                  className={`seg-btn ${state.sram.corner === c ? 'is-active' : ''}`}
+                  onClick={() => onUpdateSram({ corner: c })}
+                >
+                  {c.toUpperCase()}
+                </button>
+              ))}
+            </div>
+
+            <span className="dock-divider" aria-hidden="true" />
+
+            <div className="dock-stat">
+              <span
+                className="dock-stat-value"
+                style={{
+                  color:
+                    !sramSolved.readUpset && !sramSolved.writeFailed
+                      ? 'var(--accent-jade)'
+                      : 'var(--accent-amber)',
+                }}
+              >
+                R:{Math.round(sramSolved.readSnm_mV)} · W:{Math.round(sramSolved.writeMargin_mV)} mV
+              </span>
+              <span className="dock-stat-label">
+                Area {sramSolved.cellAreaUm2.toFixed(2)} µm² ·{' '}
+                {sramSolved.readUpset ? 'READ UPSET' : sramSolved.writeFailed ? 'WRITE FAIL' : 'STABLE'}
+              </span>
+            </div>
+
+            <button
+              id="btn-toggle-sram-eye"
+              type="button"
+              className={`dock-action-btn ${probeOpen ? 'is-active' : ''}`}
+              onClick={onToggleProbe}
+              title="Toggle 6T SRAM Butterfly SNM Oscilloscope (W)"
+            >
+              <Activity size={14} strokeWidth={1.9} />
+              <span>Butterfly</span>
+            </button>
           </>
         )}
 
@@ -613,7 +865,7 @@ export function ControlDock({
                   pdnLevel: state.die.pdnLevel === 'reinforced' ? 'standard' : 'reinforced',
                 })
               }
-              title="Toggle Reinforced Metal 5 PDN power straps to reduce IR voltage drop"
+              title="Toggle Reinforced Metal 5 PDN power straps to reduce IR Drop & Electromigration"
             >
               <Shield size={13} />
               <span>{state.die.pdnLevel === 'reinforced' ? 'PDN 2×' : 'PDN 1×'}</span>
@@ -623,9 +875,12 @@ export function ControlDock({
 
             <div className="dock-stat">
               <span className="dock-stat-value">
-                {dieMetrics.irDropMv} mV · {Math.round(dieMetrics.peakTempC)}°C
+                {dieMetrics.irDropMv} mV · {dieMetrics.emDensity_mAum.toFixed(2)} mA/µm
               </span>
-              <span className="dock-stat-label">{Math.round(dieMetrics.totalPowerW)} W · Vcore {dieMetrics.vCore.toFixed(2)}V</span>
+              <span className="dock-stat-label">
+                {Math.round(dieMetrics.peakTempC)}°C · {Math.round(dieMetrics.totalPowerW)}W · Vcore{' '}
+                {dieMetrics.vCore.toFixed(2)}V
+              </span>
             </div>
           </>
         )}

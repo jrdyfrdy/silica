@@ -134,4 +134,34 @@ export const INSPECTOR_CATALOG = {
     tag: 'sky130_fd_sc_hd__dlygate4sd3_1',
     body: 'Inserted purposefully on fast paths to slow down early data under fast/cold FF corners, protecting the capture flip-flop from destructive Hold violations.',
   },
+  sramCell: {
+    name: '6-Transistor SRAM Storage Node (Q / Q̄)',
+    tag: 'Bistable Cross-Coupled Latch',
+    body: 'Two back-to-back inverters hold a bit statically without refresh. Stability under noise is measured by the largest square fitting inside the Butterfly Curve (SNM).',
+  },
+  sramAccess: {
+    name: 'SRAM Access Pass-Gate NMOS (M5 / M6)',
+    tag: 'Wordline-Controlled Switch',
+    body: 'Connects internal storage nodes Q and Q̄ to the vertical Bitlines during Read and Write. Sized weaker than Pull-Down NMOS (CR ≥ 1.5) to prevent Read Disturb.',
+  },
+  sramPullDown: {
+    name: 'SRAM Pull-Down NMOS (M1 / M2)',
+    tag: 'Cell Ratio CR = W_pd / W_ax',
+    body: 'Anchors the stored Logic 0 node firmly to GND while sinking Read current from the precharged Bitline. Higher Cell Ratio directly raises Read Static Noise Margin.',
+  },
+  sramPullUp: {
+    name: 'SRAM Pull-Up PMOS (M3 / M4)',
+    tag: 'Pull-Up Ratio PR = W_pu / W_ax',
+    body: 'Restores the stored Logic 1 node to VDD. Must stay weaker than the Access NMOS (PR ≤ 1.0) so a grounded Bitline can overpower it cleanly during a Write.',
+  },
+  wordline: {
+    name: 'Polysilicon Wordline (WL)',
+    tag: 'Row Decoder Select',
+    body: 'Asserted HIGH by the SRAM row decoder to turn on Access FETs M5 and M6, opening the bitcell to the Bitlines for Read or Write operations.',
+  },
+  bitline: {
+    name: 'Differential Bitlines (BL / BLB)',
+    tag: 'Metal 2 Sense-Amp Columns',
+    body: 'Precharged to VDD before a Read so a tiny differential voltage swing can be amplified rapidly by the sense amplifier, or driven rail-to-rail (0 / VDD) to Write.',
+  },
 };

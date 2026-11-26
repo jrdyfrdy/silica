@@ -456,7 +456,15 @@ const STAGE_NAMES = [
 const DRIVE_DELAY_FACTOR = { 1: 1.0, 2: 0.72, 4: 0.54 };
 const DRIVE_AREA_FACTOR = { 1: 1.0, 2: 1.65, 4: 2.85 };
 
-function evaluateTimingCorner({ clockPeriodPs, clockSkewPs, drives, holdBuffers, fastPathMode, cornerId }) {
+function evaluateTimingCorner({
+  clockPeriodPs,
+  clockSkewPs,
+  clockJitterPs = 0,
+  drives,
+  holdBuffers,
+  fastPathMode,
+  cornerId,
+}) {
   const pvt = SKY130_PVT[cornerId] || SKY130_PVT.tt;
 
   const tClkQMax = Math.round(295 * pvt.delayScale);
@@ -489,9 +497,9 @@ function evaluateTimingCorner({ clockPeriodPs, clockSkewPs, drives, holdBuffers,
   const combMaxPs = stages.reduce((s, st) => s + st.delayMaxPs, 0) + totalBufMax;
   const combMinPs = stages.reduce((s, st) => s + st.delayMinPs, 0) + totalBufMin;
 
-  // Classic industry STA equations:
+  // Classic industry STA equations including PLL clock uncertainty (jitter):
   const dataArrivalSetupPs = tClkQMax + combMaxPs;
-  const dataRequiredSetupPs = clockPeriodPs + clockSkewPs - tSetup;
+  const dataRequiredSetupPs = clockPeriodPs + clockSkewPs - clockJitterPs - tSetup;
   const setupSlackPs = dataRequiredSetupPs - dataArrivalSetupPs;
 
   const dataArrivalHoldPs = tClkQMin + combMinPs;
@@ -507,6 +515,7 @@ function evaluateTimingCorner({ clockPeriodPs, clockSkewPs, drives, holdBuffers,
     tClkQMin,
     tSetup,
     tHold,
+    clockJitterPs,
     stages,
     holdBuffers,
     bufDelayMax,
@@ -529,6 +538,7 @@ export function solveTiming(timingState) {
   const {
     clockPeriodPs = 1350,
     clockSkewPs = 0,
+    clockJitterPs = 0,
     drives = [1, 1, 1, 1],
     holdBuffers = 0,
     fastPathMode = false,
@@ -538,6 +548,7 @@ export function solveTiming(timingState) {
   const active = evaluateTimingCorner({
     clockPeriodPs,
     clockSkewPs,
+    clockJitterPs,
     drives,
     holdBuffers,
     fastPathMode,
@@ -548,6 +559,7 @@ export function solveTiming(timingState) {
   const ssCheck = evaluateTimingCorner({
     clockPeriodPs,
     clockSkewPs,
+    clockJitterPs,
     drives,
     holdBuffers,
     fastPathMode,
@@ -556,6 +568,7 @@ export function solveTiming(timingState) {
   const ffCheck = evaluateTimingCorner({
     clockPeriodPs,
     clockSkewPs,
+    clockJitterPs,
     drives,
     holdBuffers,
     fastPathMode,
@@ -566,6 +579,7 @@ export function solveTiming(timingState) {
     ...active,
     clockPeriodPs,
     clockSkewPs,
+    clockJitterPs,
     fastPathMode,
     multiCorner: {
       ssSetupSlackPs: ssCheck.setupSlackPs,
@@ -712,6 +726,9 @@ export function generateOpenStaReport(solved) {
   lines.push(`----------------------------------------------`);
   lines.push(`${'clock clk (rise edge)'.padEnd(30, ' ')} ${fmt(solved.clockPeriodPs)}   ${fmt(solved.clockPeriodPs)}`);
   lines.push(`${'clock network skew'.padEnd(30, ' ')} ${fmt(solved.clockSkewPs)}   ${fmt(solved.clockPeriodPs + solved.clockSkewPs)}`);
+  if (solved.clockJitterPs > 0) {
+    lines.push(`${'clock uncertainty (jitter)'.padEnd(30, ' ')} ${fmt(-solved.clockJitterPs)}   ${fmt(solved.clockPeriodPs + solved.clockSkewPs - solved.clockJitterPs)}`);
+  }
   lines.push(`${'library setup time'.padEnd(30, ' ')} ${fmt(-solved.tSetup)}   ${fmt(solved.dataRequiredSetupPs)}`);
   lines.push(`${'data required time'.padEnd(38, ' ')} ${fmt(solved.dataRequiredSetupPs)}`);
   lines.push(`----------------------------------------------`);
@@ -730,11 +747,12 @@ export function generateOpenStaReport(solved) {
 
 export function generateSdcFile(timingState) {
   const periodNs = ((timingState.clockPeriodPs || 1350) / 1000).toFixed(3);
+  const uncNs = (Math.max(40, timingState.clockJitterPs || 80) / 1000).toFixed(3);
   return `# SILICA -> Synopsys Design Constraints (.sdc) for OpenLane / OpenSTA
 # Target PDK: SkyWater 130nm (sky130_fd_sc_hd)
 
 create_clock -name clk -period ${periodNs} [get_ports clk]
-set_clock_uncertainty 0.080 [get_clocks clk]
+set_clock_uncertainty ${uncNs} [get_clocks clk]
 set_clock_transition  0.060 [get_clocks clk]
 
 set_input_delay  -clock clk 0.250 [all_inputs]

@@ -1,14 +1,15 @@
 /**
- * Top-level 6 interactive 3D VLSI workbenches (SkyWater 130nm end-to-end flow).
+ * Top-level 7 interactive 3D VLSI workbenches (SkyWater 130nm Full-Stack Tapeout Flow).
  */
 
 export const WORKBENCHES = [
-  { id: 'mosfet', index: '01', title: 'Device', fullTitle: 'sky130 MOSFET Physics & Sizing' },
-  { id: 'cmos', index: '02', title: 'CMOS', fullTitle: 'Standard Cells, Skew & Power' },
-  { id: 'fab', index: '03', title: 'Layout', fullTitle: 'sky130A Mask, DRC, LVS & Fab' },
-  { id: 'rtl', index: '04', title: 'RTL', fullTitle: 'Verilog Synthesis → sky130_fd_sc_hd' },
-  { id: 'timing', index: '05', title: 'Timing', fullTitle: 'OpenSTA Setup & Hold Closure' },
-  { id: 'die', index: '06', title: 'Tapeout', fullTitle: 'Floorplan, IR Drop & GDSII Sign-Off' },
+  { id: 'mosfet', index: '01', title: 'Device', fullTitle: 'sky130 MOSFET Physics, DIBL & W/L Sizing' },
+  { id: 'cmos', index: '02', title: 'CMOS', fullTitle: 'Standard Cells, Skew, Noise Margins & Power' },
+  { id: 'fab', index: '03', title: 'Layout', fullTitle: 'sky130A Mask, DRC, Graph LVS & PEX' },
+  { id: 'rtl', index: '04', title: 'RTL', fullTitle: 'Verilog Synthesis, VCD & Testbench Verification' },
+  { id: 'timing', index: '05', title: 'Timing', fullTitle: 'OpenSTA Setup, Hold, Skew & Jitter Closure' },
+  { id: 'sram', index: '06', title: 'SRAM', fullTitle: '6T SRAM Bitcell, Read Disturb & Butterfly SNM' },
+  { id: 'die', index: '07', title: 'Tapeout', fullTitle: 'Floorplan, IR Drop, Electromigration & GDSII' },
 ];
 
 export const FAB_STAGES = [

@@ -3,6 +3,8 @@ import { getFirstLabForWorkbench, getLabById, LABS } from './data/curriculum';
 import { createInverterMask } from './data/maskPresets';
 import { analyzeMaskGrid, solveCmos, solveDie, solveMosfet } from './engine/physics';
 import { RTL_TEMPLATES, solveTiming, synthesizeVerilog } from './engine/sky130';
+import { solveSram6T } from './engine/sramPhysics';
+import { runRtlTestbench } from './engine/rtlTestbench';
 import { detectRecommendedQuality, SiliconEngine } from './engine/SiliconEngine';
 import { parseSnapshotFromHash, serializeSnapshot } from './engine/urlState';
 
@@ -14,20 +16,43 @@ import { MaskEditorDrawer } from './components/MaskEditorDrawer';
 import { CurriculumDrawer } from './components/CurriculumDrawer';
 import { EdaWorkbenchDrawer } from './components/EdaWorkbenchDrawer';
 import { DeepDiveModal } from './components/DeepDiveModal';
-import { MiniProbe } from './components/MiniProbe';
+import { PrecisionInstruments } from './components/PrecisionInstruments';
 import { InspectorPopover } from './components/InspectorPopover';
 
-const STORAGE_KEY = 'silica_sky130_bootcamp_v2';
+const STORAGE_KEY = 'silica_sky130_bootcamp_v3';
+const LEGACY_STORAGE_KEY = 'silica_sky130_bootcamp_v2';
+
+const SUBDOCK_LABS = new Set([
+  'd2-l1',
+  'd2-l2',
+  'd3-l1',
+  'd3-l2',
+  'd4-l2',
+  'd5-l1',
+  'd5-l2',
+  'd6-l1',
+  'd6-l2',
+  'd14-l2',
+  'd15-l1',
+  'd15-l2',
+]);
+
+const WORKBENCH_IDS = ['mosfet', 'cmos', 'fab', 'rtl', 'timing', 'sram', 'die'];
 
 function loadSavedProgress() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return { completed: [], lastLabId: 'd1-l1' };
     const parsed = JSON.parse(raw);
-    return {
-      completed: Array.isArray(parsed.completed) ? parsed.completed : [],
-      lastLabId: typeof parsed.lastLabId === 'string' ? parsed.lastLabId : 'd1-l1',
-    };
+    const validIds = new Set(LABS.map((l) => l.id));
+    const completed = Array.isArray(parsed.completed)
+      ? parsed.completed.filter((id) => validIds.has(id))
+      : [];
+    const lastLabId =
+      typeof parsed.lastLabId === 'string' && validIds.has(parsed.lastLabId)
+        ? parsed.lastLabId
+        : 'd1-l1';
+    return { completed, lastLabId };
   } catch {
     return { completed: [], lastLabId: 'd1-l1' };
   }
@@ -44,6 +69,17 @@ function saveProgress(completedSet, lastLabId) {
   }
 }
 
+function buildRtlSample(rtlState, synth, tickIndex) {
+  return {
+    tick: tickIndex,
+    a: rtlState.inputs.a ? 1 : 0,
+    b: rtlState.inputs.b ? 1 : 0,
+    c: rtlState.inputs.c ? 1 : 0,
+    sel: rtlState.inputs.sel ? 1 : 0,
+    outputs: { ...(synth?.outputs || {}) },
+  };
+}
+
 function buildInitialState() {
   const saved = loadSavedProgress();
   const base = {
@@ -53,6 +89,7 @@ function buildInitialState() {
     sliceEnabled: false,
     sliceValue: 0.48,
     edaInspected: new Set(),
+    instrumentsInspected: new Set(),
     mosfet: { vGate: 0.25, vDrain: 1.2, polarity: 'nmos', widthNm: 650, lengthNm: 150, corner: 'tt' },
     cmos: { gateType: 'inv', inputA: 0, inputB: 0, slowMo: false, wpNm: 1000, wnNm: 420, loadFf: 25, corner: 'tt' },
     fab: { step: 5, presetId: 'inv', grid: createInverterMask(), editedOrSwitched: false },
@@ -66,10 +103,18 @@ function buildInitialState() {
     timing: {
       clockPeriodPs: 1450,
       clockSkewPs: 0,
+      clockJitterPs: 0,
       drives: [1, 1, 1, 1],
       holdBuffers: 0,
       fastPathMode: false,
       corner: 'ss',
+    },
+    sram: {
+      op: 'hold',
+      storedBit: 1,
+      cellRatio: 1.6,
+      pullUpRatio: 0.85,
+      corner: 'tt',
     },
     die: { explode: 0.28, viewMode: 'silicon', clockGhz: 2.8, pdnLevel: 'standard' },
   };
@@ -84,7 +129,10 @@ function buildInitialState() {
     };
   }
 
-  const tpl = snap.rtl?.templateId && RTL_TEMPLATES[snap.rtl.templateId] ? RTL_TEMPLATES[snap.rtl.templateId] : RTL_TEMPLATES.half_adder;
+  const tpl =
+    snap.rtl?.templateId && RTL_TEMPLATES[snap.rtl.templateId]
+      ? RTL_TEMPLATES[snap.rtl.templateId]
+      : RTL_TEMPLATES.half_adder;
 
   return {
     fromSnapshot: true,
@@ -116,6 +164,7 @@ function buildInitialState() {
           }
         : base.rtl,
       timing: snap.timing ? { ...base.timing, ...snap.timing } : base.timing,
+      sram: snap.sram ? { ...base.sram, ...snap.sram } : base.sram,
       die: snap.die ? { ...base.die, ...snap.die } : base.die,
     },
   };
@@ -130,7 +179,18 @@ export default function App() {
   const [quality, setQuality] = useState(() => detectRecommendedQuality());
   const [fps, setFps] = useState(60);
 
-  // Strict mutual-exclusion overlay state (NEVER more than 1 drawer open at once!)
+  // Live GTKWave-style VCD rolling waveform capture for RTL workbench (last 10 cycles)
+  const [rtlHistory, setRtlHistory] = useState(() => {
+    const s = synthesizeVerilog(
+      initial.state.rtl.code,
+      initial.state.rtl.inputs,
+      initial.state.rtl.regState
+    );
+    return [buildRtlSample(initial.state.rtl, s, 0)];
+  });
+  const rtlHistoryRef = useRef(rtlHistory);
+
+  // Strict mutual-exclusion overlay state (NEVER more than 1 drawer/panel open at once!)
   const [activeDrawer, setActiveDrawer] = useState(null); // null | 'curriculum' | 'eda' | 'mask'
   const [deepDiveOpen, setDeepDiveOpen] = useState(false);
   const [guideCollapsed, setGuideCollapsed] = useState(false);
@@ -161,7 +221,12 @@ export default function App() {
     () => synthesizeVerilog(state.rtl.code, state.rtl.inputs, state.rtl.regState),
     [state.rtl.code, state.rtl.inputs, state.rtl.regState]
   );
+  const rtlTb = useMemo(
+    () => runRtlTestbench(state.rtl.templateId, state.rtl.code),
+    [state.rtl.templateId, state.rtl.code]
+  );
   const timingSolved = useMemo(() => solveTiming(state.timing), [state.timing]);
+  const sramSolved = useMemo(() => solveSram6T(state.sram), [state.sram]);
   const dieMetrics = useMemo(
     () => solveDie({ clockGhz: state.die.clockGhz, pdnLevel: state.die.pdnLevel }),
     [state.die.clockGhz, state.die.pdnLevel]
@@ -176,10 +241,25 @@ export default function App() {
       cmosSolved,
       maskAnalysis,
       rtlSynth,
+      rtlTb,
+      rtlHistory,
       timingSolved,
+      sramSolved,
       dieMetrics,
     });
-  }, [activeLab, state, mosfetPhysics, cmosSolved, maskAnalysis, rtlSynth, timingSolved, dieMetrics]);
+  }, [
+    activeLab,
+    state,
+    mosfetPhysics,
+    cmosSolved,
+    maskAnalysis,
+    rtlSynth,
+    rtlTb,
+    rtlHistory,
+    timingSolved,
+    sramSolved,
+    dieMetrics,
+  ]);
 
   const labPassedNow = activeSpecs.length > 0 && activeSpecs.every((s) => s.ok);
   const labCompleted = completedLabIds.has(activeLab.id) || labPassedNow;
@@ -187,7 +267,7 @@ export default function App() {
   // Compute completed workbenches for green dots in TopBar
   const completedWorkbenches = useMemo(() => {
     const done = new Set();
-    ['mosfet', 'cmos', 'fab', 'rtl', 'timing', 'die'].forEach((wb) => {
+    WORKBENCH_IDS.forEach((wb) => {
       const wbLabs = LABS.filter((l) => l.workbench === wb);
       if (wbLabs.length && wbLabs.every((l) => completedLabIds.has(l.id))) {
         done.add(wb);
@@ -207,6 +287,8 @@ export default function App() {
         setInspectData(id ? { id, pos } : null);
       },
       onFps: (val) => setFps(val),
+      onContextLost: () => triggerToast('GPU context paused — restoring 3D silicon stage…'),
+      onContextRestored: () => triggerToast('3D silicon stage restored'),
     });
 
     engine.setIntroMode(!initial.fromSnapshot);
@@ -235,7 +317,7 @@ export default function App() {
 
   // Helper to evaluate and persist lab sign-off cleanly on user interactions
   const evaluateLabSignOff = useCallback(
-    (nextState) => {
+    (nextState, nextRtlHistory = null) => {
       if (nextState.mode !== 'guided') return;
       const lab = getLabById(nextState.activeLabId);
       if (!lab) return;
@@ -245,7 +327,10 @@ export default function App() {
         cmosSolved: solveCmos(nextState.cmos),
         maskAnalysis: analyzeMaskGrid(nextState.fab.grid, nextState.fab.presetId),
         rtlSynth: synthesizeVerilog(nextState.rtl.code, nextState.rtl.inputs, nextState.rtl.regState),
+        rtlTb: runRtlTestbench(nextState.rtl.templateId, nextState.rtl.code),
+        rtlHistory: nextRtlHistory || rtlHistoryRef.current,
         timingSolved: solveTiming(nextState.timing),
+        sramSolved: solveSram6T(nextState.sram),
         dieMetrics: solveDie({ clockGhz: nextState.die.clockGhz, pdnLevel: nextState.die.pdnLevel }),
       };
       const specs = lab.specs(ctx);
@@ -264,17 +349,17 @@ export default function App() {
   );
 
   const commitState = useCallback(
-    (updater) => {
+    (updater, nextRtlHistory = null) => {
       setState((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
-        queueMicrotask(() => evaluateLabSignOff(next));
+        queueMicrotask(() => evaluateLabSignOff(next, nextRtlHistory));
         return next;
       });
     },
     [evaluateLabSignOff]
   );
 
-  // Jump cleanly into any of the 28 Bootcamp Labs (auto-loads scenario + minimizes clutter)
+  // Jump cleanly into any of the 42 Career Academy Labs (auto-loads scenario + minimizes clutter)
   const handleSelectLab = useCallback(
     (labId) => {
       const lab = getLabById(labId);
@@ -285,11 +370,16 @@ export default function App() {
         setActiveDrawer(null);
       }
 
-      // Auto-expand sizing subdock ONLY for W/L, PVT, and Skew sizing labs!
-      const needsSizing = ['d2-l1', 'd2-l2', 'd3-l2', 'd4-l1', 'd4-l2'].includes(lab.id);
-      setSizingExpanded(needsSizing);
+      setSizingExpanded(SUBDOCK_LABS.has(lab.id));
 
       const patch = lab.setup ? lab.setup() : {};
+      if (patch.rtl) {
+        const s = synthesizeVerilog(patch.rtl.code, patch.rtl.inputs, patch.rtl.regState || {});
+        const seed = [buildRtlSample(patch.rtl, s, 0)];
+        rtlHistoryRef.current = seed;
+        setRtlHistory(seed);
+      }
+
       setState((prev) => {
         const next = {
           ...prev,
@@ -317,8 +407,7 @@ export default function App() {
         const currentLab = getLabById(prev.activeLabId);
         const targetLab =
           currentLab.workbench === chapterId ? currentLab : getFirstLabForWorkbench(chapterId);
-        const needsSizing = ['d2-l1', 'd2-l2', 'd3-l2', 'd4-l1', 'd4-l2'].includes(targetLab.id);
-        setSizingExpanded(needsSizing);
+        setSizingExpanded(SUBDOCK_LABS.has(targetLab.id));
         return {
           ...prev,
           chapter: chapterId,
@@ -336,12 +425,13 @@ export default function App() {
     }
   }, [state.activeLabId, handleSelectLab]);
 
-  // Toggle mutual-exclusion drawers
+  // Toggle mutual-exclusion drawers (never overlaps PrecisionInstruments!)
   const toggleDrawer = useCallback(
     (name) => {
       setInspectData(null);
       setActiveDrawer((cur) => {
         const next = cur === name ? null : name;
+        if (next) setProbeOpen(false);
         if (next === 'eda') {
           commitState((prev) => {
             const set = new Set(prev.edaInspected);
@@ -354,6 +444,23 @@ export default function App() {
     },
     [commitState]
   );
+
+  // Toggle Precision Instruments oscilloscope (strictly mutually exclusive with drawers)
+  const handleToggleProbe = useCallback(() => {
+    setInspectData(null);
+    setProbeOpen((cur) => {
+      const next = !cur;
+      if (next) {
+        setActiveDrawer(null);
+        commitState((prev) => {
+          const set = new Set(prev.instrumentsInspected);
+          set.add(prev.chapter);
+          return { ...prev, instrumentsInspected: set };
+        });
+      }
+      return next;
+    });
+  }, [commitState]);
 
   // Chapter 3 animated Photolithography Cleanroom sequence
   useEffect(() => {
@@ -384,25 +491,53 @@ export default function App() {
     },
     [commitState]
   );
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
   const handleUpdateRtl = useCallback(
-    (patch) => commitState((prev) => ({ ...prev, rtl: { ...prev.rtl, ...patch } })),
+    (patch) => {
+      const prev = stateRef.current;
+      const nextRtl = { ...prev.rtl, ...patch };
+      const synth = synthesizeVerilog(nextRtl.code, nextRtl.inputs, nextRtl.regState);
+      let nextHist = rtlHistoryRef.current;
+
+      if (patch.templateId && patch.templateId !== prev.rtl.templateId) {
+        nextHist = [buildRtlSample(nextRtl, synth, 0)];
+      } else if (patch.inputs) {
+        const lastTick = nextHist.length ? nextHist[nextHist.length - 1].tick : 0;
+        nextHist = [...nextHist.slice(-9), buildRtlSample(nextRtl, synth, lastTick + 1)];
+      }
+      rtlHistoryRef.current = nextHist;
+      setRtlHistory(nextHist);
+      commitState((cur) => ({ ...cur, rtl: { ...cur.rtl, ...patch } }), nextHist);
+    },
     [commitState]
   );
+
   const handlePulseRtlClock = useCallback(() => {
-    commitState((prev) => {
-      const s = synthesizeVerilog(prev.rtl.code, prev.rtl.inputs, prev.rtl.regState);
-      return {
-        ...prev,
-        rtl: {
-          ...prev.rtl,
-          regState: s.nextRegValues,
-          clockTick: (prev.rtl.clockTick || 0) + 1,
-        },
-      };
-    });
+    const prev = stateRef.current;
+    const preSynth = synthesizeVerilog(prev.rtl.code, prev.rtl.inputs, prev.rtl.regState);
+    const nextRtl = {
+      ...prev.rtl,
+      regState: preSynth.nextRegValues,
+      clockTick: (prev.rtl.clockTick || 0) + 1,
+    };
+    const postSynth = synthesizeVerilog(nextRtl.code, nextRtl.inputs, nextRtl.regState);
+    const prevHist = rtlHistoryRef.current;
+    const lastTick = prevHist.length ? prevHist[prevHist.length - 1].tick : 0;
+    const nextHist = [...prevHist.slice(-9), buildRtlSample(nextRtl, postSynth, lastTick + 1)];
+    rtlHistoryRef.current = nextHist;
+    setRtlHistory(nextHist);
+    commitState((cur) => ({ ...cur, rtl: nextRtl }), nextHist);
   }, [commitState]);
   const handleUpdateTiming = useCallback(
     (patch) => commitState((prev) => ({ ...prev, timing: { ...prev.timing, ...patch } })),
+    [commitState]
+  );
+  const handleUpdateSram = useCallback(
+    (patch) => commitState((prev) => ({ ...prev, sram: { ...prev.sram, ...patch } })),
     [commitState]
   );
   const handleUpdateDie = useCallback(
@@ -432,7 +567,7 @@ export default function App() {
     }
   }, [state, triggerToast]);
 
-  // Tactile keyboard shortcuts (1-6 workbenches, S slice, R reset, E EDA, C curriculum, Esc close)
+  // Tactile keyboard shortcuts (1-7 workbenches, W instruments, S slice, R reset, E EDA, C curriculum, Esc close)
   useEffect(() => {
     if (showIntro) return;
     const onKeyDown = (e) => {
@@ -445,8 +580,11 @@ export default function App() {
       else if (e.key === '3') handleSelectChapter('fab');
       else if (e.key === '4') handleSelectChapter('rtl');
       else if (e.key === '5') handleSelectChapter('timing');
-      else if (e.key === '6') handleSelectChapter('die');
-      else if (e.key === 's' || e.key === 'S') {
+      else if (e.key === '6') handleSelectChapter('sram');
+      else if (e.key === '7') handleSelectChapter('die');
+      else if (e.key === 'w' || e.key === 'W') {
+        handleToggleProbe();
+      } else if (e.key === 's' || e.key === 'S') {
         setState((p) => ({ ...p, sliceEnabled: !p.sliceEnabled }));
       } else if (e.key === 'r' || e.key === 'R') {
         engineRef.current?.resetCamera();
@@ -463,7 +601,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showIntro, handleSelectChapter, toggleDrawer]);
+  }, [showIntro, handleSelectChapter, toggleDrawer, handleToggleProbe]);
 
   return (
     <main className="app-shell">
@@ -527,14 +665,14 @@ export default function App() {
           </div>
         )}
 
-        {/* Whisper interaction hint (only shown when all drawers are closed) */}
-        {!showIntro && !inspectData && !toastMsg && !state.sliceEnabled && !activeDrawer && (
+        {/* Whisper interaction hint (only shown when all drawers & instruments are closed) */}
+        {!showIntro && !inspectData && !toastMsg && !state.sliceEnabled && !activeDrawer && !probeOpen && (
           <div className="hint-whisper">
-            Drag to orbit · Click any silicon layer to inspect · Press E for Industry EDA files
+            Drag to orbit · Click any silicon layer to inspect · E for EDA · W for Oscilloscope
           </div>
         )}
 
-        {/* Mutual-Exclusion Left Drawer: 14-Day SkyWater 130nm Curriculum */}
+        {/* Mutual-Exclusion Left Drawer: 21-Day SkyWater 130nm Career Academy */}
         {!showIntro && (
           <CurriculumDrawer
             open={activeDrawer === 'curriculum'}
@@ -550,7 +688,7 @@ export default function App() {
               setCompletedLabIds(empty);
               saveProgress(empty, 'd1-l1');
               handleSelectLab('d1-l1');
-              triggerToast('Bootcamp progress reset');
+              triggerToast('Academy progress reset');
             }}
             onClose={() => setActiveDrawer(null)}
           />
@@ -566,7 +704,9 @@ export default function App() {
             cmosSolved={cmosSolved}
             maskAnalysis={maskAnalysis}
             rtlSynth={rtlSynth}
+            rtlTb={rtlTb}
             timingSolved={timingSolved}
+            sramSolved={sramSolved}
             dieMetrics={dieMetrics}
             completedLabCount={completedLabIds.size}
             totalLabCount={LABS.length}
@@ -591,7 +731,7 @@ export default function App() {
           />
         )}
 
-        {/* Bottom Spatial Region: Calm Lab Card + Tactile Control Dock + Optional Curve */}
+        {/* Bottom Spatial Region: Calm Lab Card + Tactile Control Dock + Optional Oscilloscope */}
         <div className="bottom-region">
           <MissionCard
             activeLab={activeLab}
@@ -606,6 +746,7 @@ export default function App() {
             }}
             onOpenDeepDive={() => {
               setActiveDrawer(null);
+              setProbeOpen(false);
               setDeepDiveOpen(true);
             }}
             onNextLab={handleNextLab}
@@ -618,9 +759,10 @@ export default function App() {
             cmosSolved={cmosSolved}
             rtlSynth={rtlSynth}
             timingSolved={timingSolved}
+            sramSolved={sramSolved}
             dieMetrics={dieMetrics}
             probeOpen={probeOpen}
-            onToggleProbe={() => setProbeOpen((v) => !v)}
+            onToggleProbe={handleToggleProbe}
             sizingExpanded={sizingExpanded}
             onToggleSizing={() => setSizingExpanded((v) => !v)}
             maskEditorOpen={activeDrawer === 'mask'}
@@ -639,14 +781,18 @@ export default function App() {
             onUpdateRtl={handleUpdateRtl}
             onPulseRtlClock={handlePulseRtlClock}
             onUpdateTiming={handleUpdateTiming}
+            onUpdateSram={handleUpdateSram}
             onUpdateDie={handleUpdateDie}
           />
 
-          <MiniProbe
+          <PrecisionInstruments
             open={probeOpen && !activeDrawer}
             chapter={state.chapter}
             mosfetPhysics={mosfetPhysics}
             cmosSolved={cmosSolved}
+            sramSolved={sramSolved}
+            timingSolved={timingSolved}
+            rtlHistory={rtlHistory}
             onClose={() => setProbeOpen(false)}
           />
         </div>

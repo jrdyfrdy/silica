@@ -1,9 +1,10 @@
 import { MASK_COLS, MASK_ROWS } from './physics.js';
 
 /**
- * Compact URL Hash Snapshot Serializer / Deserializer (v2).
- * Encodes all 6 workbenches, sky130 sizing/PVT, 7-bit mask layouts (including TAP),
- * RTL template/inputs, STA timing parameters, PDN IR drop, slice plane, and camera pose.
+ * Compact URL Hash Snapshot Serializer / Deserializer (v3).
+ * Encodes all 7 workbenches (including 6T SRAM & Clock Jitter), sky130 sizing/PVT,
+ * 7-bit mask layouts (with TAP), RTL template/inputs, STA timing, PDN IR drop,
+ * slice plane, and exact 3D camera pose.
  */
 
 function toBase64Url(str) {
@@ -55,7 +56,7 @@ function round2(n) {
 
 export function serializeSnapshot(state, cameraPose) {
   const payload = {
-    v: 2,
+    v: 3,
     ch: state.chapter,
     md: state.mode === 'sandbox' ? 1 : 0,
     lb: state.activeLabId || null,
@@ -92,7 +93,17 @@ export function serializeSnapshot(state, cameraPose) {
       state.timing.holdBuffers,
       state.timing.fastPathMode ? 1 : 0,
       state.timing.corner,
+      state.timing.clockJitterPs || 0,
     ],
+    sr: state.sram
+      ? [
+          state.sram.op,
+          state.sram.storedBit ? 1 : 0,
+          round2(state.sram.cellRatio),
+          round2(state.sram.pullUpRatio),
+          state.sram.corner || 'tt',
+        ]
+      : null,
     d: [
       round2(state.die.explode),
       state.die.viewMode,
@@ -120,9 +131,9 @@ export function parseSnapshotFromHash(hash) {
   try {
     const raw = fromBase64Url(hash.slice(3));
     const p = JSON.parse(raw);
-    if (!p || (p.v !== 1 && p.v !== 2)) return null;
+    if (!p || ![1, 2, 3].includes(p.v)) return null;
 
-    const validChapters = new Set(['mosfet', 'cmos', 'fab', 'rtl', 'timing', 'die']);
+    const validChapters = new Set(['mosfet', 'cmos', 'fab', 'rtl', 'timing', 'sram', 'die']);
     const chapter = validChapters.has(p.ch) ? p.ch : 'mosfet';
     const decodedGrid = Array.isArray(p.f) ? decodeMaskGrid(p.f[2]) : null;
 
@@ -179,6 +190,16 @@ export function parseSnapshotFromHash(hash) {
             holdBuffers: Number(p.t[3]) || 0,
             fastPathMode: Boolean(p.t[4]),
             corner: ['tt', 'ss', 'ff'].includes(p.t[5]) ? p.t[5] : 'ss',
+            clockJitterPs: Number(p.t[6]) || 0,
+          }
+        : null,
+      sram: Array.isArray(p.sr)
+        ? {
+            op: ['hold', 'read', 'write'].includes(p.sr[0]) ? p.sr[0] : 'hold',
+            storedBit: p.sr[1] ? 1 : 0,
+            cellRatio: Number(p.sr[2]) || 1.6,
+            pullUpRatio: Number(p.sr[3]) || 0.85,
+            corner: ['tt', 'ss', 'ff'].includes(p.sr[4]) ? p.sr[4] : 'tt',
           }
         : null,
       die: Array.isArray(p.d)

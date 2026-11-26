@@ -82,7 +82,7 @@ export function TopBar({
           type="button"
           className={`util-btn glass-surface ${curriculumOpen ? 'is-active' : ''}`}
           onClick={onToggleCurriculum}
-          title="Open 14-Day SkyWater 130nm Curriculum"
+          title="Open 21-Day SkyWater 130nm Curriculum (C)"
         >
           <BookOpen size={14} strokeWidth={1.9} />
           <span className="mono" style={{ fontSize: 11.5 }}>

@@ -17,6 +17,7 @@ import { CmosScene } from './scenes/CmosScene';
 import { FabScene } from './scenes/FabScene';
 import { RtlScene } from './scenes/RtlScene';
 import { TimingScene } from './scenes/TimingScene';
+import { SramScene } from './scenes/SramScene';
 import { DieScene } from './scenes/DieScene';
 
 const OpticalFinishShader = {
@@ -74,17 +75,20 @@ export function detectRecommendedQuality() {
 }
 
 export class SiliconEngine {
-  constructor(container, { quality = 'high', onInspect, onFps } = {}) {
+  constructor(container, { quality = 'high', onInspect, onFps, onContextLost, onContextRestored } = {}) {
     this.container = container;
     this.quality = quality;
     this.onInspect = onInspect;
     this.onFps = onFps;
+    this.onContextLost = onContextLost;
+    this.onContextRestored = onContextRestored;
 
     this.activeChapter = 'mosfet';
     this.introMode = true;
     this.sliceEnabled = false;
     this.sliceValue = 0.5;
     this.disposed = false;
+    this.contextLost = false;
 
     this._lastTime = performance.now();
     this.elapsed = 0;
@@ -385,8 +389,24 @@ export class SiliconEngine {
       }
     };
 
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this.contextLost = true;
+      if (this.onContextLost) this.onContextLost();
+    };
+
+    this._onContextRestored = () => {
+      if (this.disposed) return;
+      this.contextLost = false;
+      this._initPostProcessing();
+      this._lastTime = performance.now();
+      if (this.onContextRestored) this.onContextRestored();
+    };
+
     this.renderer.domElement.addEventListener('pointerdown', this._onPointerDown);
     this.renderer.domElement.addEventListener('pointerup', this._onPointerUp);
+    this.renderer.domElement.addEventListener('webglcontextlost', this._onContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this._onContextRestored);
     window.addEventListener('resize', this._onResize);
   }
 
@@ -403,6 +423,8 @@ export class SiliconEngine {
       instance = new RtlScene(this.materials, this.clippingPlanes, this.quality);
     } else if (chapterId === 'timing') {
       instance = new TimingScene(this.materials, this.clippingPlanes, this.quality);
+    } else if (chapterId === 'sram') {
+      instance = new SramScene(this.materials, this.clippingPlanes, this.quality);
     } else {
       instance = new DieScene(this.materials, this.clippingPlanes, this.quality);
     }
@@ -420,7 +442,7 @@ export class SiliconEngine {
       sc.group.visible = id === chapterId;
     }
 
-    // Wafer pedestal anchors Chapters 1–3; Chapter 4 BGA sits directly on studio surface
+    // Wafer pedestal anchors device/cell/RTL/timing/SRAM benches; Tapeout BGA sits directly on studio floor
     this.waferGroup.visible = chapterId !== 'die';
 
     const cam = next.getDefaultCamera();
@@ -504,7 +526,14 @@ export class SiliconEngine {
     this.sliceEnabled = Boolean(appState.sliceEnabled);
     this.sliceValue = appState.sliceValue ?? 0.5;
     if (this.sliceEnabled) {
-      const span = this.activeChapter === 'die' ? 3.5 : this.activeChapter === 'mosfet' ? 1.85 : 2.85;
+      const span =
+        this.activeChapter === 'die'
+          ? 3.5
+          : this.activeChapter === 'mosfet'
+            ? 1.85
+            : this.activeChapter === 'sram'
+              ? 2.75
+              : 2.85;
       const zCut = (1 - this.sliceValue * 2) * span;
       this.slicePlane.constant = zCut;
       this.sliceGuide.visible = true;
@@ -525,6 +554,8 @@ export class SiliconEngine {
       active.setState(appState.rtl);
     } else if (this.activeChapter === 'timing') {
       active.setState(appState.timing);
+    } else if (this.activeChapter === 'sram') {
+      active.setState(appState.sram);
     } else if (this.activeChapter === 'die') {
       active.setState(appState.die);
     }
@@ -533,6 +564,7 @@ export class SiliconEngine {
   _loop() {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this._boundLoop);
+    if (this.contextLost) return;
 
     const now = performance.now();
     const dt = Math.min((now - this._lastTime) / 1000, 0.05);
@@ -595,6 +627,8 @@ export class SiliconEngine {
 
     this.renderer.domElement.removeEventListener('pointerdown', this._onPointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this._onPointerUp);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this._onContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this._onContextRestored);
     window.removeEventListener('resize', this._onResize);
 
     for (const sc of Object.values(this.scenes)) {

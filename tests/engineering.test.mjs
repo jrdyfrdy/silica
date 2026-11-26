@@ -1,0 +1,361 @@
+/**
+ * SILICA v3 — Automated SkyWater 130nm (sky130A) VLSI Engineering & Curriculum Verification Suite.
+ *
+ * Verifies every physics solver, Union-Find graph-LVS extractor, Verilog RTL synthesizer &
+ * exhaustive testbench, OpenSTA multi-corner timing/skew/jitter engine, 6T SRAM Butterfly SNM
+ * solver, PDN IR Drop / Electromigration reliability model, URL snapshot codec, and all 42 labs!
+ */
+
+import assert from 'node:assert/strict';
+import { WORKBENCHES } from '../src/data/chapters.js';
+import { LABS, MODULES } from '../src/data/curriculum.js';
+import {
+  createBlankMask,
+  createInverterMask,
+  createLatchupBugMask,
+  createNand2Mask,
+  createSramCoreMask,
+} from '../src/data/maskPresets.js';
+import {
+  analyzeMaskGrid,
+  LAYER,
+  MASK_COLS,
+  solveCmos,
+  solveDie,
+  solveMosfet,
+} from '../src/engine/physics.js';
+import {
+  generateCmosSpice,
+  generateMagicMag,
+  generateMosfetSpice,
+  generateOpenLaneConfig,
+  generateOpenStaReport,
+  generateSdcFile,
+  RTL_TEMPLATES,
+  solveTiming,
+  synthesizeVerilog,
+} from '../src/engine/sky130.js';
+import { generateSramSpice, solveSram6T } from '../src/engine/sramPhysics.js';
+import { runRtlTestbench } from '../src/engine/rtlTestbench.js';
+import { parseSnapshotFromHash, serializeSnapshot } from '../src/engine/urlState.js';
+
+let passed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+console.log('\nSILICA v3 — SkyWater 130nm Automated Engineering Test Suite\n');
+
+/* ==================== 1. CURRICULUM & ARCHITECTURE ==================== */
+test('7 Workbenches, 7 Modules, 21 Days, 42 Unique Labs with valid setup() & specs()', () => {
+  assert.equal(WORKBENCHES.length, 7);
+  assert.equal(MODULES.length, 7);
+  assert.equal(LABS.length, 42);
+
+  const ids = new Set();
+  const wbSet = new Set(WORKBENCHES.map((w) => w.id));
+  const defaultState = {
+    chapter: 'mosfet',
+    mode: 'guided',
+    activeLabId: 'd1-l1',
+    sliceEnabled: false,
+    sliceValue: 0.48,
+    edaInspected: new Set(),
+    instrumentsInspected: new Set(),
+    mosfet: { vGate: 0.25, vDrain: 1.2, polarity: 'nmos', widthNm: 650, lengthNm: 150, corner: 'tt' },
+    cmos: { gateType: 'inv', inputA: 0, inputB: 0, slowMo: false, wpNm: 1000, wnNm: 420, loadFf: 25, corner: 'tt' },
+    fab: { step: 5, presetId: 'inv', grid: createInverterMask(), editedOrSwitched: false },
+    rtl: {
+      templateId: 'half_adder',
+      code: RTL_TEMPLATES.half_adder.code,
+      inputs: { a: 1, b: 0, c: 1, sel: 0 },
+      regState: {},
+      clockTick: 0,
+    },
+    timing: {
+      clockPeriodPs: 1450,
+      clockSkewPs: 0,
+      clockJitterPs: 0,
+      drives: [1, 1, 1, 1],
+      holdBuffers: 0,
+      fastPathMode: false,
+      corner: 'ss',
+    },
+    sram: { op: 'hold', storedBit: 1, cellRatio: 1.6, pullUpRatio: 0.85, corner: 'tt' },
+    die: { explode: 0.28, viewMode: 'silicon', clockGhz: 2.8, pdnLevel: 'standard' },
+  };
+
+  for (const lab of LABS) {
+    assert.ok(!ids.has(lab.id), `Duplicate lab id: ${lab.id}`);
+    ids.add(lab.id);
+    assert.ok(wbSet.has(lab.workbench), `Unknown workbench ${lab.workbench} on ${lab.id}`);
+    assert.ok(lab.day >= 1 && lab.day <= 21, `Invalid day on ${lab.id}`);
+    assert.ok(lab.deepDive?.concept && lab.deepDive?.equation && lab.deepDive?.edaCommand);
+
+    const patch = lab.setup ? lab.setup() : {};
+    const merged = { ...defaultState, chapter: lab.workbench, activeLabId: lab.id, ...patch };
+    const specs = lab.specs({
+      state: merged,
+      mosfetPhys: solveMosfet(merged.mosfet),
+      cmosSolved: solveCmos(merged.cmos),
+      maskAnalysis: analyzeMaskGrid(merged.fab.grid, merged.fab.presetId),
+      rtlSynth: synthesizeVerilog(merged.rtl.code, merged.rtl.inputs, merged.rtl.regState),
+      rtlTb: runRtlTestbench(merged.rtl.templateId, merged.rtl.code),
+      rtlHistory: [{ tick: 0, a: 0, b: 0, c: 0, sel: 0, outputs: {} }],
+      timingSolved: solveTiming(merged.timing),
+      sramSolved: solveSram6T(merged.sram),
+      dieMetrics: solveDie({ clockGhz: merged.die.clockGhz, pdnLevel: merged.die.pdnLevel }),
+    });
+    assert.ok(Array.isArray(specs) && specs.length >= 1, `Specs missing on ${lab.id}`);
+    for (const sp of specs) {
+      assert.equal(typeof sp.label, 'string');
+      assert.equal(typeof sp.ok, 'boolean');
+    }
+  }
+});
+
+/* ==================== 2. MOSFET DEVICE PHYSICS ==================== */
+test('MOSFET sky130: Cutoff/Linear/Saturation, W/L scaling, PVT, DIBL & Subthreshold Slope', () => {
+  const cut = solveMosfet({ vGate: 0.2, vDrain: 1.2, polarity: 'nmos', widthNm: 650, lengthNm: 150, corner: 'tt' });
+  const lin = solveMosfet({ vGate: 1.4, vDrain: 0.25, polarity: 'nmos', widthNm: 650, lengthNm: 150, corner: 'tt' });
+  const satShort = solveMosfet({ vGate: 1.4, vDrain: 1.75, polarity: 'nmos', widthNm: 1200, lengthNm: 150, corner: 'tt' });
+  const satLong = solveMosfet({ vGate: 1.4, vDrain: 1.75, polarity: 'nmos', widthNm: 1200, lengthNm: 420, corner: 'tt' });
+  const hotSS = solveMosfet({ vGate: 0.25, vDrain: 1.6, polarity: 'nmos', widthNm: 1000, lengthNm: 150, corner: 'ss' });
+
+  assert.equal(cut.region, 'Cutoff');
+  assert.equal(lin.region, 'Linear');
+  assert.equal(satShort.region, 'Saturation');
+  assert.ok(satShort.dibl_mV > 45, `Expected high DIBL at 150nm, got ${satShort.dibl_mV}`);
+  assert.ok(satLong.dibl_mV <= 25, `Expected low DIBL at 420nm, got ${satLong.dibl_mV}`);
+  assert.ok(hotSS.subthresholdSlope_mVdec > cut.subthresholdSlope_mVdec, 'SS 100C must increase subthreshold slope');
+
+  const spice = generateMosfetSpice({ vGate: 1.4, vDrain: 1.4, polarity: 'nmos', widthNm: 1200, lengthNm: 150, corner: 'tt' }, satShort);
+  assert.ok(spice.includes('sky130_fd_pr__nfet_01v8'));
+});
+
+/* ==================== 3. CMOS STANDARD CELLS, NOISE MARGINS & EDP ==================== */
+test('CMOS sky130: INV/NAND2/NOR2 truth tables, Wp/Wn skew, Noise Margins & EDP lab solvability', () => {
+  const skewed = solveCmos({ gateType: 'inv', inputA: 0, wpNm: 420, wnNm: 420, loadFf: 30, corner: 'tt' });
+  const balanced = solveCmos({ gateType: 'inv', inputA: 0, wpNm: 1080, wnNm: 420, loadFf: 30, corner: 'tt' });
+  assert.ok(skewed.skewRatio > 2.0, 'Equal-width sky130 inverter must be heavily skewed');
+  assert.ok(balanced.skewRatio <= 1.12, `Balanced inverter skew ${balanced.skewRatio} should be <= 1.12`);
+
+  // Verify Day 6 Lab 1 (NOR2 Noise Margins >= 0.68V) is cleanly solvable
+  const norBalanced = solveCmos({ gateType: 'nor', inputA: 0, inputB: 0, wpNm: 2200, wnNm: 420, loadFf: 25, corner: 'tt' });
+  assert.ok(norBalanced.nmL_V >= 0.68 && norBalanced.nmH_V >= 0.68, `NOR2 NM_L=${norBalanced.nmL_V}, NM_H=${norBalanced.nmH_V}`);
+
+  // Verify Day 6 Lab 2 (EDP sweet spot: tp <= 105 ps, E <= 195 fJ, skew <= 1.25x at 50 fF) is cleanly solvable
+  const edpSweet = solveCmos({ gateType: 'inv', inputA: 0, wpNm: 2200, wnNm: 960, loadFf: 50, corner: 'tt' });
+  assert.ok(edpSweet.tpAvg_ps <= 105, `EDP sweet spot tpAvg=${edpSweet.tpAvg_ps}`);
+  assert.ok(edpSweet.switchingEnergy_fJ <= 195, `EDP sweet spot energy=${edpSweet.switchingEnergy_fJ}`);
+  assert.ok(edpSweet.skewRatio <= 1.25, `EDP sweet spot skew=${edpSweet.skewRatio}`);
+
+  const spice = generateCmosSpice({ gateType: 'nand', wpNm: 1000, wnNm: 420, loadFf: 35, corner: 'tt' }, balanced);
+  assert.ok(spice.includes('.subckt nand2_custom'));
+});
+
+/* ==================== 4. UNION-FIND GRAPH LVS, DRC & PEX ==================== */
+test('Layout DRC + True Union-Find Graph LVS + VDD-GND Short Detection + Magic .mag', () => {
+  const inv = analyzeMaskGrid(createInverterMask(), 'inv');
+  assert.equal(inv.drcClean, true);
+  assert.equal(inv.lvs.match, true, `Inverter LVS failed: ${inv.lvs.summary}`);
+  assert.equal(inv.netlist.vddGndShort, false);
+  assert.ok(inv.netlist.extractedSpice.includes('sky130_fd_pr__pfet_01v8'));
+  assert.ok(inv.netlist.extractedSpice.includes('sky130_fd_pr__nfet_01v8'));
+
+  const nand = analyzeMaskGrid(createNand2Mask(), 'nand2');
+  assert.equal(nand.drcClean, true);
+  assert.equal(nand.lvs.match, true, `NAND2 LVS failed: ${nand.lvs.summary}`);
+
+  const sram4t = analyzeMaskGrid(createSramCoreMask(), 'sram');
+  assert.equal(sram4t.drcClean, true);
+  assert.equal(sram4t.lvs.match, true, `SRAM 4T LVS failed: ${sram4t.lvs.summary}`);
+
+  const bug = analyzeMaskGrid(createLatchupBugMask(), 'latchup_bug');
+  assert.equal(bug.drcClean, false);
+  assert.equal(bug.lvs.match, false);
+  assert.ok(bug.drcIssues.some((i) => i.code === 'poly.8'));
+  assert.ok(bug.drcIssues.some((i) => i.code === 'tap.latchup'));
+
+  // Synthetic VDD-GND short bridge on column 12
+  const shorted = createInverterMask();
+  for (let r = 0; r < 10; r++) shorted[r * MASK_COLS + 12] |= LAYER.METAL1;
+  const shortRes = analyzeMaskGrid(shorted, 'inv');
+  assert.equal(shortRes.netlist.vddGndShort, true);
+  assert.equal(shortRes.drcClean, false);
+  assert.equal(shortRes.lvs.match, false);
+  assert.ok(shortRes.drcIssues.some((i) => i.code === 'short.vdd_gnd'));
+
+  // Blank mask must not crash
+  const blank = analyzeMaskGrid(createBlankMask(), 'blank');
+  assert.equal(blank.lvs.match, false);
+
+  const mag = generateMagicMag(createInverterMask(), 'inv');
+  assert.ok(mag.includes('tech sky130A') && mag.includes('<< metal1 >>'));
+});
+
+/* ==================== 5. VERILOG RTL SYNTHESIS & EXHAUSTIVE TESTBENCH ==================== */
+test('Verilog RTL synthesis & Exhaustive Testbench (Pass + Bug Injection + Depth Optimization)', () => {
+  for (const tpl of Object.values(RTL_TEMPLATES)) {
+    const synth = synthesizeVerilog(tpl.code, { a: 1, b: 1, c: 1, sel: 1 }, { q_out: 0 });
+    assert.equal(synth.ok, true, `Template ${tpl.id} failed to synthesize: ${synth.parseError}`);
+    const tb = runRtlTestbench(tpl.id, tpl.code);
+    assert.equal(tb.passed, true, `Golden template ${tpl.id} failed testbench (${tb.passedVectors}/${tb.totalVectors})`);
+    assert.equal(tb.coveragePct, 100);
+  }
+
+  // Bug injection must be caught immediately by exhaustive testbench
+  const brokenAdder = RTL_TEMPLATES.half_adder.code.replace('a ^ b', 'a | b');
+  const brokenTb = runRtlTestbench('half_adder', brokenAdder);
+  assert.equal(brokenTb.passed, false);
+  assert.equal(brokenTb.passedVectors, 3);
+
+  // Day 12 Lab 2: Boolean simplification of deep_chain_opt -> Depth <= 1 AND 8/8 equivalence!
+  const optCode = RTL_TEMPLATES.deep_chain_opt.code.replace('((a & b) | (a & ~b)) & c', 'a & c');
+  const optSynth = synthesizeVerilog(optCode, { a: 1, b: 0, c: 1, sel: 0 }, {});
+  const optTb = runRtlTestbench('deep_chain_opt', optCode);
+  assert.ok(optSynth.maxDepth <= 1, `Expected depth <= 1, got ${optSynth.maxDepth}`);
+  assert.equal(optTb.passed, true);
+});
+
+/* ==================== 6. OPENSTA TIMING, USEFUL SKEW & PLL JITTER ==================== */
+test('OpenSTA: Setup closure, Hold buffer fix, Useful Clock Skew & PLL Jitter sign-off', () => {
+  // Day 13 Lab 1 initial fails SS setup, surgical upsizing [2,4,2,2] fixes it
+  const failSetup = solveTiming({ clockPeriodPs: 1450, clockSkewPs: 0, clockJitterPs: 0, drives: [1, 1, 1, 1], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  assert.equal(failSetup.setupMet, false);
+  const passSetup = solveTiming({ clockPeriodPs: 1450, clockSkewPs: 0, clockJitterPs: 0, drives: [2, 4, 2, 2], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  assert.equal(passSetup.setupMet, true);
+
+  // Day 13 Lab 2: Area-constrained ECO at 1380ps — [2,4,2,4] passes <= 112 um^2, [4,4,4,4] exceeds area cap
+  const ecoPass = solveTiming({ clockPeriodPs: 1380, clockSkewPs: 0, clockJitterPs: 0, drives: [2, 4, 2, 4], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  const ecoBloated = solveTiming({ clockPeriodPs: 1380, clockSkewPs: 0, clockJitterPs: 0, drives: [4, 4, 4, 4], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  assert.equal(ecoPass.multiCorner.ssSetupMet, true);
+  assert.ok(ecoPass.totalAreaUm2 <= 112, `Surgical ECO area ${ecoPass.totalAreaUm2}`);
+  assert.ok(ecoBloated.totalAreaUm2 > 112, 'Maxing all gates must exceed ECO area budget');
+
+  // Day 14 Lab 1: Fast-Path FF Hold violation fixed by Hold Buffer
+  const failHold = solveTiming({ clockPeriodPs: 1350, clockSkewPs: 180, clockJitterPs: 0, drives: [2, 2, 2, 2], holdBuffers: 0, fastPathMode: true, corner: 'ff' });
+  assert.equal(failHold.holdMet, false);
+  const passHold = solveTiming({ clockPeriodPs: 1350, clockSkewPs: 180, clockJitterPs: 0, drives: [2, 2, 2, 2], holdBuffers: 1, fastPathMode: true, corner: 'ff' });
+  assert.equal(passHold.holdMet, true);
+
+  // Day 14 Lab 2: Useful Clock Skew at aggressive 1200ps closes SS Setup + keeps FF Hold clean!
+  const usefulSkew = solveTiming({ clockPeriodPs: 1200, clockSkewPs: 140, clockJitterPs: 0, drives: [4, 4, 4, 4], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  assert.equal(usefulSkew.multiCorner.ssSetupMet, true, `Useful skew SS Setup=${usefulSkew.multiCorner.ssSetupSlackPs}`);
+  assert.equal(usefulSkew.multiCorner.ffHoldMet, true, `Useful skew FF Hold=${usefulSkew.multiCorner.ffHoldSlackPs}`);
+
+  // Day 15 Lab 1 & 2: Jitter reduces Setup slack cleanly and appears in .sdc & OpenSTA report
+  const noJitter = solveTiming({ clockPeriodPs: 1400, clockSkewPs: 0, clockJitterPs: 0, drives: [2, 2, 2, 2], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  const withJitter = solveTiming({ clockPeriodPs: 1400, clockSkewPs: 0, clockJitterPs: 90, drives: [2, 2, 2, 2], holdBuffers: 0, fastPathMode: false, corner: 'ss' });
+  assert.equal(noJitter.setupSlackPs - withJitter.setupSlackPs, 90);
+
+  const sdc = generateSdcFile({ clockPeriodPs: 1320, clockSkewPs: 120, clockJitterPs: 60 });
+  const rpt = generateOpenStaReport(withJitter);
+  assert.ok(sdc.includes('set_clock_uncertainty 0.060'));
+  assert.ok(rpt.includes('clock uncertainty'));
+});
+
+/* ==================== 7. 6T SRAM BITCELL & BUTTERFLY SNM ==================== */
+test('6T SRAM: Hold/Read/Write KCL solver, Read Disturb (CR), Write-Ability (PR), SS corner & Area sweet spot', () => {
+  // Day 16 Lab 1: Hold SNM >= 260 mV
+  const hold = solveSram6T({ op: 'hold', storedBit: 1, cellRatio: 1.6, pullUpRatio: 0.85, corner: 'tt' });
+  assert.ok(hold.holdSnm_mV >= 260, `Expected Hold SNM >= 260mV, got ${hold.holdSnm_mV}`);
+  assert.equal(hold.butterflyL.length, 41);
+  assert.equal(hold.butterflyR.length, 41);
+  assert.ok(hold.inscribedSquare.size > 0.25);
+
+  // Day 16 Lab 2: CR=0.9 causes Read Upset; CR=1.7 fixes it with RSNM >= 175mV
+  const readBad = solveSram6T({ op: 'read', storedBit: 1, cellRatio: 0.9, pullUpRatio: 0.85, corner: 'tt' });
+  const readGood = solveSram6T({ op: 'read', storedBit: 1, cellRatio: 1.7, pullUpRatio: 0.85, corner: 'tt' });
+  assert.equal(readBad.readUpset, true);
+  assert.equal(readGood.readUpset, false);
+  assert.ok(readGood.readSnm_mV >= 175, `Read SNM at CR=1.7 was ${readGood.readSnm_mV}`);
+
+  // Day 17 Lab 1: PR=1.6 causes Write Fail; PR=0.8 gives WM >= 250mV
+  const writeBad = solveSram6T({ op: 'write', storedBit: 1, cellRatio: 1.7, pullUpRatio: 1.6, corner: 'tt' });
+  const writeGood = solveSram6T({ op: 'write', storedBit: 1, cellRatio: 1.7, pullUpRatio: 0.8, corner: 'tt' });
+  assert.equal(writeBad.writeFailed, true);
+  assert.equal(writeGood.writeFailed, false);
+  assert.ok(writeGood.writeMargin_mV >= 250, `Write margin at PR=0.8 was ${writeGood.writeMargin_mV}`);
+
+  // Day 17 Lab 2: Compact Sweet Spot (RSNM >= 180, WM >= 260, Area <= 2.35 um^2)
+  const sweet = solveSram6T({ op: 'read', storedBit: 1, cellRatio: 1.5, pullUpRatio: 0.8, corner: 'tt' });
+  assert.ok(sweet.readSnm_mV >= 180, `Sweet spot RSNM=${sweet.readSnm_mV}`);
+  assert.ok(sweet.writeMargin_mV >= 260, `Sweet spot WM=${sweet.writeMargin_mV}`);
+  assert.ok(sweet.cellAreaUm2 <= 2.35, `Sweet spot Area=${sweet.cellAreaUm2}`);
+
+  // Day 18 Lab 1: Worst-case SS 100C (1.60V) corner closure (RSNM >= 155, WM >= 220)
+  const ssClosed = solveSram6T({ op: 'read', storedBit: 1, cellRatio: 1.85, pullUpRatio: 0.75, corner: 'ss' });
+  assert.ok(ssClosed.readSnm_mV >= 155, `SS RSNM=${ssClosed.readSnm_mV}`);
+  assert.ok(ssClosed.writeMargin_mV >= 220, `SS WM=${ssClosed.writeMargin_mV}`);
+
+  const sramSpice = generateSramSpice({ op: 'read', storedBit: 1, cellRatio: 1.7, pullUpRatio: 0.8, corner: 'tt' }, readGood);
+  assert.ok(sramSpice.includes('.subckt sky130_sram_6t_bitcell') && sramSpice.includes('XMA2'));
+});
+
+/* ==================== 8. DIE IR DROP, ELECTROMIGRATION & THERMAL ==================== */
+test('Processor Die: PDN IR Drop, Electromigration (EM), Thermal Envelope & OpenLane config', () => {
+  const stressed = solveDie({ clockGhz: 4.8, pdnLevel: 'standard' });
+  assert.equal(stressed.irSignOffPass, false);
+  assert.equal(stressed.emPass, false);
+  assert.equal(stressed.thermalPass, false);
+
+  // Day 21 Lab 1: Multi-discipline physical sign-off at 3.5 GHz with PDN 2x
+  const signedOff = solveDie({ clockGhz: 3.5, pdnLevel: 'reinforced' });
+  assert.equal(signedOff.irSignOffPass, true, `IR=${signedOff.irDropMv}mV`);
+  assert.equal(signedOff.emPass, true, `EM=${signedOff.emDensity_mAum} mA/um`);
+  assert.equal(signedOff.thermalPass, true, `Temp=${signedOff.peakTempC}C`);
+
+  const cfg = JSON.parse(generateOpenLaneConfig({ clockGhz: 3.5, pdnLevel: 'reinforced' }));
+  assert.equal(cfg.PDK, 'sky130A');
+});
+
+/* ==================== 9. V3 SHAREABLE URL SNAPSHOT CODEC ==================== */
+test('URL Snapshot v3 roundtrip preserves all 7 workbenches including SRAM, Jitter & Camera Pose', () => {
+  const sampleState = {
+    chapter: 'sram',
+    mode: 'guided',
+    activeLabId: 'd17-l1',
+    sliceEnabled: true,
+    sliceValue: 0.62,
+    mosfet: { vGate: 1.4, vDrain: 1.2, polarity: 'pmos', widthNm: 1400, lengthNm: 360, corner: 'ss' },
+    cmos: { gateType: 'nand', inputA: 1, inputB: 1, slowMo: true, wpNm: 1200, wnNm: 420, loadFf: 45, corner: 'tt' },
+    fab: { step: 4, presetId: 'nand2', grid: createNand2Mask() },
+    rtl: { templateId: 'pipelined_alu', inputs: { a: 1, b: 0, c: 1, sel: 1 } },
+    timing: { clockPeriodPs: 1320, clockSkewPs: 120, clockJitterPs: 60, drives: [2, 2, 4, 2], holdBuffers: 1, fastPathMode: true, corner: 'ff' },
+    sram: { op: 'write', storedBit: 0, cellRatio: 1.85, pullUpRatio: 0.75, corner: 'ss' },
+    die: { explode: 0.65, viewMode: 'irDrop', clockGhz: 3.6, pdnLevel: 'reinforced' },
+  };
+  const cam = { pos: [4.2, 3.8, 5.1], target: [0.1, 0.9, -0.2] };
+
+  const hash = serializeSnapshot(sampleState, cam);
+  assert.ok(hash.startsWith('#s='));
+  const decoded = parseSnapshotFromHash(hash);
+  assert.ok(decoded);
+  assert.equal(decoded.chapter, 'sram');
+  assert.equal(decoded.activeLabId, 'd17-l1');
+  assert.equal(decoded.timing.clockJitterPs, 60);
+  assert.equal(decoded.sram.op, 'write');
+  assert.equal(decoded.sram.storedBit, 0);
+  assert.equal(decoded.sram.cellRatio, 1.85);
+  assert.equal(decoded.sram.pullUpRatio, 0.75);
+  assert.equal(decoded.sram.corner, 'ss');
+  assert.equal(decoded.fab.grid.length, 140);
+  assert.deepEqual(decoded.cameraPose.pos, [4.2, 3.8, 5.1]);
+});
+
+if (process.exitCode) {
+  console.error('\nSome engineering tests failed!');
+  process.exit(1);
+} else {
+  console.log(`\nALL ${passed}/${passed} SILICA v3 ENGINEERING TESTS PASSED!\n`);
+}

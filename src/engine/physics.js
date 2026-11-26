@@ -4,6 +4,7 @@
  */
 
 import { SKY130_PDK, SKY130_PVT } from './sky130.js';
+import { extractMaskNetlist } from './netExtractor.js';
 
 export const VDD = 1.8;
 export const VTH = 0.60;
@@ -77,6 +78,12 @@ export function solveMosfet({
     pinchOffRatio = clamp(0.92 + 0.08 * clamp((vdsEff - vov) / 1.0, 0, 1), 0.92, 1.0);
   }
 
+  // Short-channel physics: DIBL (Drain-Induced Barrier Lowering) & thermal Subthreshold Slope (mV/dec)
+  const lClamped = clamp(lengthNm, 150, 600);
+  const dibl_mV = 64 * Math.pow(SKY130_PDK.lMinNm / lClamped, 1.42) * (vdsEff / 1.8);
+  const tempK = pvt.tempC + 273.15;
+  const subthresholdSlope_mVdec = 59.6 * (tempK / 300) * 1.24 * (1 + 0.14 * (SKY130_PDK.lMinNm / lClamped));
+
   // Gate capacitance C_g = W * L * C_ox (in fF)
   const wUm = widthNm / 1000;
   const lUm = lengthNm / 1000;
@@ -129,6 +136,8 @@ export function solveMosfet({
     gm_mS,
     cGate_fF,
     rOn_ohm,
+    dibl_mV,
+    subthresholdSlope_mVdec,
     maxIds_mA: plotMaxIds,
     normalizedCurrent,
     gateField,
@@ -215,12 +224,16 @@ export function solveCmos({
   const vthP = 0.58 + pvt.vthShift;
   const vMid = clamp((vthN + rSqrt * (vddEff - vthP)) / (1 + rSqrt), 0.35, vddEff - 0.35);
 
-  // Dynamic switching energy E = C_tot * Vdd^2 (in fJ)
+  // Dynamic switching energy E = C_tot * Vdd^2 (in fJ) & Noise Margins (NM_L / NM_H)
   const switchingEnergy_fJ = cTotalFf * vddEff * vddEff;
+  const gain = 14.0;
+  const transitionHalf = 0.14;
+  const nmL_V = clamp(vMid - transitionHalf, 0.08, vddEff * 0.48);
+  const nmH_V = clamp(vddEff - vMid - transitionHalf, 0.08, vddEff * 0.48);
+  const edp_fJps = switchingEnergy_fJ * tpAvg_ps;
 
   // Smooth Voltage Transfer Characteristic (VTC)
   const vtcCurve = [];
-  const gain = 14.0;
   for (let i = 0; i <= 36; i++) {
     const vin = (i / 36) * vddEff;
     const vout = vddEff / (1 + Math.exp(gain * (vin - vMid)));
@@ -247,7 +260,10 @@ export function solveCmos({
     tpAvg_ps,
     skewRatio,
     vMid,
+    nmL_V,
+    nmH_V,
     switchingEnergy_fJ,
+    edp_fJps,
     staticPower_nW: Number((0.04 * pvt.leakageScale).toFixed(2)),
     vtcCurve,
   };
@@ -406,11 +422,24 @@ export function analyzeMaskGrid(grid, targetSchematic = 'inv') {
     });
   }
 
+  // True Union-Find electrical connectivity & topological graph LVS extraction
+  const netlist = extractMaskNetlist(grid, targetSchematic);
+
+  if (netlist.vddGndShort) {
+    drcIssues.push({
+      r: 0,
+      c: 6,
+      severity: 'error',
+      code: 'short.vdd_gnd',
+      message: 'Catastrophic VDD-to-GND electrical short detected across extracted Metal/Diffusion net!',
+    });
+  }
+
   const errorCount = drcIssues.filter((i) => i.severity === 'error').length;
   const warnCount = drcIssues.filter((i) => i.severity === 'warn').length;
   const drcClean = errorCount === 0 && warnCount === 0;
 
-  // LVS (Layout vs Schematic) Check against golden standard cell topology
+  // LVS (Layout vs Schematic) Check powered by genuine topological graph extraction
   const expectedMap = {
     inv: { pmos: 1, nmos: 1, label: 'sky130_fd_sc_hd__inv_1' },
     nand2: { pmos: 2, nmos: 2, label: 'sky130_fd_sc_hd__nand2_1' },
@@ -420,12 +449,12 @@ export function analyzeMaskGrid(grid, targetSchematic = 'inv') {
     custom: { pmos: 1, nmos: 1, label: 'custom_cmos_cell' },
   };
   const exp = expectedMap[targetSchematic] || expectedMap.inv;
-  const deviceMatch =
-    targetSchematic === 'custom' || targetSchematic === 'blank'
-      ? pmosCount >= 1 && nmosCount >= 1
-      : pmosCount === exp.pmos && nmosCount === exp.nmos;
-  const railsMatch = hasVddRail && hasGndRail && viaCount >= 3;
-  const lvsMatch = deviceMatch && railsMatch && hasNtap && hasPtap && errorCount === 0;
+  const lvsMatch = Boolean(netlist.lvsMatch && !netlist.vddGndShort && errorCount === 0);
+  const lvsSummary = !netlist.lvsMatch
+    ? netlist.lvsSummary
+    : errorCount > 0
+      ? 'Topology matches — clear remaining sky130 DRC errors to sign off LVS'
+      : netlist.lvsSummary;
 
   // Real Parasitic RC Extraction (from cell geometry & sky130 sheet resistances)
   const gateAreaUm2 = activeGateCells.length * 0.15 * 0.15;
@@ -450,18 +479,13 @@ export function analyzeMaskGrid(grid, targetSchematic = 'inv') {
     errorCount,
     warnCount,
     drcClean,
+    netlist,
     lvs: {
       targetLabel: exp.label,
       expectedPmos: exp.pmos,
       expectedNmos: exp.nmos,
       match: lvsMatch,
-      summary: lvsMatch
-        ? 'LVS CLEAN — Netlists match'
-        : !deviceMatch
-          ? `Device mismatch (found ${pmosCount}P/${nmosCount}N, need ${exp.pmos}P/${exp.nmos}N)`
-          : !hasNtap || !hasPtap
-            ? 'Unconnected well/substrate bulk pins (add Tap)'
-            : 'Check power rails & DRC errors',
+      summary: lvsSummary,
     },
     parasitics: {
       cGate_fF: Number(cGate_fF.toFixed(2)),
@@ -484,11 +508,16 @@ export function solveDie({ clockGhz = 2.8, pdnLevel = 'standard' }) {
   const staticW = 3.2 * Math.exp((f - 1.0) * 0.28);
   const totalPowerW = dynamicW + staticW;
 
-  // Peak transient current I = P / V -> IR Drop across Power Delivery Network (met4/met5)
+  // Peak transient current I = P / V -> IR Drop & Electromigration (EM) current density on Metal 5 PDN
   const peakCurrentA = totalPowerW / vClamped;
   const pdnResistanceMohm = pdnLevel === 'reinforced' ? 0.56 : 1.48;
   const irDropMv = Math.round(peakCurrentA * pdnResistanceMohm);
   const irSignOffPass = irDropMv <= 60;
+
+  // Aggregate copper strap cross-section width (µm) -> current density in mA/µm (limit <= 1.80 mA/µm)
+  const strapWidthUm = pdnLevel === 'reinforced' ? 54000 : 25000;
+  const emDensity_mAum = Number(((peakCurrentA * 1000) / strapWidthUm).toFixed(2));
+  const emPass = emDensity_mAum <= 1.8;
 
   const ambientC = 32;
   const normalizedLoad = clamp((totalPowerW - 10) / 115, 0, 1);
@@ -521,6 +550,8 @@ export function solveDie({ clockGhz = 2.8, pdnLevel = 'standard' }) {
     peakCurrentA,
     irDropMv,
     irSignOffPass,
+    emDensity_mAum,
+    emPass,
     peakTempC,
     thermalPass: peakTempC <= 85,
     normalizedLoad,
