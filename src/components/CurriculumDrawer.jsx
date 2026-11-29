@@ -9,14 +9,20 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
+  Briefcase,
+  Award,
 } from 'lucide-react';
 import { LABS, MODULES } from '../data/curriculum';
 import { FRIENDLY_WORKBENCHES, getDiscoveryGuide } from '../data/discoveryGuides';
+import { getCareerTrack, getTicketCode } from '../data/careerTracks';
 
 export function CurriculumDrawer({
   open,
   uiMode = 'focus',
   onToggleUiMode,
+  trackId = 'full-stack',
+  onOpenCareerHub,
+  passedQuizIds = new Set(),
   activeLabId,
   completedLabIds,
   mode,
@@ -27,10 +33,14 @@ export function CurriculumDrawer({
 }) {
   const activeLab = LABS.find((l) => l.id === activeLabId) || LABS[0];
   const [userToggle, setUserToggle] = useState({ forLabId: null, modId: null });
+  const [scope, setScope] = useState('track'); // 'track' | 'all'
 
   if (!open) return null;
 
   const isFocus = uiMode === 'focus';
+  const track = getCareerTrack(trackId);
+  const trackLabSet = new Set(track.labIds);
+  const isTrackFiltered = scope === 'track' && track.id !== 'full-stack';
   const doneCount = completedLabIds.size;
   const totalCount = LABS.length;
   const pct = Math.round((doneCount / totalCount) * 100);
@@ -48,7 +58,7 @@ export function CurriculumDrawer({
       <div className="drawer-header">
         <div>
           <div className="drawer-kicker">
-            {isFocus ? 'Self-Paced · Take As Long As You Like' : 'SkyWater 130nm · 42 Labs'}
+            {isFocus ? `${track.shortTitle} · Self-Paced` : `${track.shortTitle} · SkyWater 130nm`}
           </div>
           <h2 className="drawer-title">
             {isFocus ? 'Your Silicon Journey' : '21-Day Silicon Curriculum'}
@@ -63,6 +73,49 @@ export function CurriculumDrawer({
         >
           <X size={15} />
         </button>
+      </div>
+
+      {/* Role Switcher & Track Filter Strip */}
+      <div className="drawer-role-bar">
+        <button
+          id="btn-drawer-career-hub"
+          type="button"
+          className="drawer-role-pill"
+          onClick={() => {
+            onClose();
+            onOpenCareerHub?.();
+          }}
+          title="Switch career track, launch 2D drills, or view Foundry Stamps"
+        >
+          <Briefcase size={12} color="#4fd1e5" />
+          <span>{track.shortTitle}</span>
+          <Award size={12} color="#e08a4b" style={{ marginLeft: 'auto' }} />
+        </button>
+
+        {track.id !== 'full-stack' && (
+          <div className="drawer-scope-toggle" role="tablist" aria-label="Filter tickets">
+            <button
+              id="btn-scope-track"
+              type="button"
+              role="tab"
+              aria-selected={scope === 'track'}
+              className={`drawer-scope-btn ${scope === 'track' ? 'is-active' : ''}`}
+              onClick={() => setScope('track')}
+            >
+              My Track ({track.labIds.length})
+            </button>
+            <button
+              id="btn-scope-all"
+              type="button"
+              role="tab"
+              aria-selected={scope === 'all'}
+              className={`drawer-scope-btn ${scope === 'all' ? 'is-active' : ''}`}
+              onClick={() => setScope('all')}
+            >
+              All 42
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Zero-pressure calm reassurance in Focus Mode; Full 42-lab engineering mastery strip in Pro Studio */}
@@ -119,7 +172,11 @@ export function CurriculumDrawer({
 
       <div className="drawer-scroll">
         {MODULES.map((mod) => {
-          const modLabs = LABS.filter((l) => l.moduleId === mod.id);
+          const allModLabs = LABS.filter((l) => l.moduleId === mod.id);
+          const modLabs = isTrackFiltered
+            ? allModLabs.filter((l) => trackLabSet.has(l.id))
+            : allModLabs;
+          if (modLabs.length === 0) return null;
           const modDone = modLabs.filter((l) => completedLabIds.has(l.id)).length;
           const friendly = FRIENDLY_WORKBENCHES[mod.workbench];
           const isExpanded = !isFocus || openModuleId === mod.id;
@@ -178,9 +235,11 @@ export function CurriculumDrawer({
 
               {isExpanded && (
                 <div className="curr-lab-list">
-                  {modLabs.map((lab, idx) => {
+                  {modLabs.map((lab) => {
                     const isActive = lab.id === activeLabId && mode === 'guided';
                     const isDone = completedLabIds.has(lab.id);
+                    const quizDone = passedQuizIds.has(lab.id);
+                    const ticketCode = getTicketCode(trackId, lab.id);
                     const guide = getDiscoveryGuide(lab);
                     return (
                       <button
@@ -202,8 +261,8 @@ export function CurriculumDrawer({
                           </span>
                           <span className="curr-lab-meta mono">
                             {isFocus
-                              ? `Topic ${idx + 1}${isDone ? ' · Explored' : ''}`
-                              : `Day ${String(lab.day).padStart(2, '0')} · ${lab.duration}`}
+                              ? `${ticketCode}${isDone ? ' · Explored' : ''}${quizDone ? ' · 2D ✓' : ''}`
+                              : `${ticketCode} · Day ${String(lab.day).padStart(2, '0')}${quizDone ? ' · 2D ✓' : ''}`}
                           </span>
                         </span>
                       </button>
@@ -246,7 +305,7 @@ export function CurriculumDrawer({
           </button>
         </div>
 
-        {doneCount > 0 && (
+        {(doneCount > 0 || passedQuizIds.size > 0) && (
           <button
             id="btn-reset-progress"
             type="button"

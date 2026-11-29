@@ -13,9 +13,17 @@ import {
   Crosshair,
   ChevronDown,
   ChevronUp,
+  Briefcase,
+  Award,
 } from 'lucide-react';
 import { LABS } from '../data/curriculum';
 import { FRIENDLY_WORKBENCHES, SCENE_HOTSPOTS, getDiscoveryGuide } from '../data/discoveryGuides';
+import {
+  getCareerTrack,
+  getTicketCode,
+  getWorkplaceBrief,
+  getNextTrackLab,
+} from '../data/careerTracks';
 
 const BEATS = [
   { id: 0, num: '1', label: 'Understand' },
@@ -25,6 +33,10 @@ const BEATS = [
 
 export function MissionCard({
   uiMode = 'focus',
+  trackId = 'full-stack',
+  quizPassed = false,
+  onOpenQuiz,
+  onOpenCareerHub,
   activeLab,
   specs,
   liveFeedbackText,
@@ -45,9 +57,12 @@ export function MissionCard({
   const [techSpecsLabId, setTechSpecsLabId] = useState(null);
   const showTechSpecs = techSpecsLabId === activeLab.id;
 
-  const labIndex = LABS.findIndex((l) => l.id === activeLab.id);
-  const hasNext = labIndex >= 0 && labIndex < LABS.length - 1;
-  const nextLab = hasNext ? LABS[labIndex + 1] : null;
+  const track = getCareerTrack(trackId);
+  const ticketCode = getTicketCode(trackId, activeLab.id);
+  const workplaceBrief = getWorkplaceBrief(activeLab.id);
+  const nextLabId = getNextTrackLab(trackId, activeLab.id);
+  const nextLab = nextLabId ? LABS.find((l) => l.id === nextLabId) || null : null;
+  const hasNext = Boolean(nextLab);
 
   const isFocus = uiMode === 'focus';
   const guide = getDiscoveryGuide(activeLab);
@@ -76,8 +91,8 @@ export function MissionCard({
                 ? 'Free Explore · Resume Guide'
                 : 'Sandbox · Resume Guided'
               : isFocus
-                ? guide.friendlyTitle || activeLab.title
-                : `Day ${String(activeLab.day).padStart(2, '0')} · ${activeLab.title}`}
+                ? `${ticketCode} · ${guide.friendlyTitle || activeLab.title}`
+                : `${ticketCode} · ${activeLab.title}`}
           </span>
         </button>
       </div>
@@ -106,11 +121,18 @@ export function MissionCard({
     return (
       <aside className="mission-anchor" aria-label="Self-paced discovery guide">
         <div id="mission-card" className="mission-card discovery-card glass-surface">
-          {/* Calm Header: Friendly Chapter Kicker + Listen & Minimize */}
+          {/* Calm Header: Ticket Code + Role/Chapter Kicker + Listen & Minimize */}
           <div className="mission-header">
-            <span className="discovery-chapter-tag mono">
-              {friendlyWb.num} · {friendlyWb.shortName}
-            </span>
+            <button
+              type="button"
+              className="discovery-ticket-btn mono"
+              onClick={onOpenCareerHub}
+              title={`${track.title} · Switch role or view all track tickets`}
+            >
+              <span className="discovery-ticket-code">{ticketCode}</span>
+              <span aria-hidden="true">·</span>
+              <span>{friendlyWb.shortName}</span>
+            </button>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
               {onSpeakLab && (
                 <button
@@ -163,9 +185,16 @@ export function MissionCard({
 
           <h2 className="mission-title">{guide.friendlyTitle || activeLab.title}</h2>
 
-          {/* BEAT 1: UNDERSTAND — Plain Intuition + Interactive 3D Part Spotlights */}
+          {/* BEAT 1: UNDERSTAND — Calm Role Brief + Plain Intuition + Interactive 3D Part Spotlights */}
           {beat === 0 && (
             <div className="discovery-body">
+              <div className="workplace-brief-strip">
+                <span className="workplace-brief-lead mono">
+                  <Briefcase size={10} color="#e08a4b" />
+                  <span>{track.mentor.name} · {workplaceBrief.team}</span>
+                </span>
+                <p className="workplace-brief-text">{workplaceBrief.brief}</p>
+              </div>
               <p className="mission-prompt">{guide.intuition}</p>
 
               {hotspots.length > 0 && onSelectHotspot && (
@@ -302,7 +331,7 @@ export function MissionCard({
             </div>
           )}
 
-          {/* BEAT 3: TAKEAWAY — Memorable Reflection + Optional Deep Dive + Zero-Rush Next */}
+          {/* BEAT 3: TAKEAWAY — Memorable Reflection + 2D Quiz Checkpoint + Zero-Rush Next */}
           {beat === 2 && (
             <div className="discovery-body">
               <div className="discovery-takeaway-box">
@@ -310,10 +339,27 @@ export function MissionCard({
                 <p className="discovery-takeaway-text">{guide.takeaway}</p>
               </div>
 
-              <p className="discovery-linger-note" style={{ marginBottom: 4 }}>
-                Explore the deeper physics below, revisit the 3D model, or continue whenever
-                curiosity strikes.
-              </p>
+              {onOpenQuiz && (
+                <button
+                  id="btn-open-2d-quiz"
+                  type="button"
+                  className={`discovery-quiz-btn ${quizPassed ? 'is-passed' : ''}`}
+                  onClick={onOpenQuiz}
+                >
+                  {quizPassed ? (
+                    <>
+                      <CheckCircle2 size={14} color="#3ec99a" strokeWidth={2.2} />
+                      <span>2D Check Passed · Review Again</span>
+                    </>
+                  ) : (
+                    <>
+                      <Award size={14} color="#e08a4b" strokeWidth={2} />
+                      <span>Quick 2D Check</span>
+                      <span className="discovery-quiz-xp mono">+75 XP</span>
+                    </>
+                  )}
+                </button>
+              )}
 
               <div className="discovery-extra-links">
                 <button
@@ -347,17 +393,29 @@ export function MissionCard({
                   <ChevronLeft size={13} />
                   <span>Explore</span>
                 </button>
-                {hasNext && (
+                {hasNext ? (
                   <button
                     id="btn-next-lab"
                     type="button"
                     className="discovery-primary-btn compact"
                     onClick={onNextLab}
-                    title={`Continue when ready to: ${getDiscoveryGuide(nextLab).friendlyTitle}`}
+                    title={`Continue when ready to ${getTicketCode(trackId, nextLab.id)}: ${getDiscoveryGuide(nextLab).friendlyTitle}`}
                   >
                     <span>Next when ready</span>
                     <ChevronRight size={14} strokeWidth={2.3} />
                   </button>
+                ) : (
+                  onOpenCareerHub && (
+                    <button
+                      id="btn-track-complete-stamps"
+                      type="button"
+                      className="discovery-primary-btn compact"
+                      onClick={() => onOpenCareerHub('badges')}
+                    >
+                      <span>View Track Stamps</span>
+                      <ChevronRight size={14} strokeWidth={2.3} />
+                    </button>
+                  )
                 )}
               </div>
             </div>
@@ -376,13 +434,13 @@ export function MissionCard({
             {labPassed ? (
               <>
                 <CheckCircle2 size={13} strokeWidth={2.2} />
-                <span>SIGN-OFF PASSED</span>
+                <span>{ticketCode} · SIGN-OFF PASSED</span>
               </>
             ) : (
               <>
                 <Sparkles size={12} strokeWidth={2} />
                 <span>
-                  DAY {String(activeLab.day).padStart(2, '0')} · LAB {labIndex + 1}/{LABS.length}
+                  {ticketCode} · DAY {String(activeLab.day).padStart(2, '0')}
                 </span>
               </>
             )}
@@ -443,6 +501,28 @@ export function MissionCard({
           ))}
         </div>
 
+        {onOpenQuiz && (
+          <button
+            id="btn-open-2d-quiz"
+            type="button"
+            className={`discovery-quiz-btn compact ${quizPassed ? 'is-passed' : ''}`}
+            onClick={onOpenQuiz}
+          >
+            {quizPassed ? (
+              <>
+                <CheckCircle2 size={13} color="#3ec99a" strokeWidth={2.2} />
+                <span>2D Review Passed ✓</span>
+              </>
+            ) : (
+              <>
+                <Award size={13} color="#e08a4b" strokeWidth={2} />
+                <span>2D Checkpoint</span>
+                <span className="discovery-quiz-xp mono">+75 XP</span>
+              </>
+            )}
+          </button>
+        )}
+
         <div className="mission-footer">
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
             <button
@@ -474,13 +554,11 @@ export function MissionCard({
               type="button"
               className={`text-link-btn ${labPassed ? 'accent' : ''}`}
               onClick={onNextLab}
-              title={`Advance to ${nextLab.title}`}
+              title={`Advance to ${getTicketCode(trackId, nextLab.id)}: ${nextLab.title}`}
             >
               <span>
                 {labPassed
-                  ? nextLab.day === activeLab.day
-                    ? `Next · Lab ${labIndex + 2}`
-                    : `Next · Day ${String(nextLab.day).padStart(2, '0')}`
+                  ? `Next · ${getTicketCode(trackId, nextLab.id)}`
                   : 'Next'}
               </span>
               <ChevronRight size={13} />

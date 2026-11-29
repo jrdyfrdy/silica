@@ -158,7 +158,7 @@ export const SCENE_HOTSPOTS = {
     },
     {
       id: 'rails',
-      shortLabel: 'Power & Ground',
+      shortLabel: 'Power Rails',
       label: 'Power (VDD) & Ground Rails',
       worldPos: [-1.4, 1.38, -2.32],
       cameraPose: { pos: [6.0, 4.9, 6.2], target: [0, 1.0, 0] },

@@ -135,7 +135,7 @@ export class CmosScene {
     this.labelGroup.add(this.vddBadge.sprite);
 
     this.gndBadge = createMiniPillSprite('Ground · 0V', '#9aa8b8');
-    this.gndBadge.sprite.position.set(-2.55, 1.88, 2.32);
+    this.gndBadge.sprite.position.set(-1.25, 1.88, 2.32);
     this.labelGroup.add(this.gndBadge.sprite);
 
     this.outBadge = createMiniPillSprite('Output · 1', '#f0a65b');
@@ -529,8 +529,8 @@ export class CmosScene {
 
   getDefaultCamera() {
     return {
-      pos: [6.7, 5.4, 7.0],
-      target: [-0.15, 0.85, 0],
+      pos: [6.8, 5.5, 7.25],
+      target: [-0.68, 0.85, 0.28],
     };
   }
 

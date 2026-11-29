@@ -15,7 +15,15 @@ import {
   CHIP_STORY_SCENES,
 } from './data/narrationScripts';
 import { TOUR_STEPS } from './data/beginnerGuide';
-import { SCENE_HOTSPOTS, getDiscoveryGuide } from './data/discoveryGuides';
+import { FRIENDLY_WORKBENCHES, SCENE_HOTSPOTS, getDiscoveryGuide } from './data/discoveryGuides';
+import {
+  computeCareerProfile,
+  getCareerTrack,
+  getNextTrackLab,
+  getRecommendedTrackLab,
+  getTicketCode,
+} from './data/careerTracks';
+import { buildQuizDrill, getQuizForLab } from './data/quizCatalog';
 
 import { IntroOverlay } from './components/IntroOverlay';
 import { TopBar } from './components/TopBar';
@@ -32,11 +40,14 @@ import { BeginnerGuideModal } from './components/BeginnerGuideModal';
 import { NarrationCaptionBar } from './components/NarratorControl';
 import { ChipStoryPlayer } from './components/ChipStoryPlayer';
 import { SpotlightPinOverlay } from './components/SpotlightPinOverlay';
+import { QuizPopupModal } from './components/QuizPopupModal';
+import { CareerHubModal } from './components/CareerHubModal';
 
 const STORAGE_KEY = 'silica_sky130_bootcamp_v3';
 const LEGACY_STORAGE_KEY = 'silica_sky130_bootcamp_v2';
 const ONBOARDING_KEY = 'silica_onboarding_v1';
 const UI_MODE_KEY = 'silica_ui_mode_v4';
+const CAREER_KEY = 'silica_career_v5';
 
 const SUBDOCK_LABS = new Set([
   'd2-l1',
@@ -75,6 +86,42 @@ function loadUiMode() {
 function saveUiMode(mode) {
   try {
     localStorage.setItem(UI_MODE_KEY, mode);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadCareerState() {
+  try {
+    const raw = localStorage.getItem(CAREER_KEY);
+    if (!raw) {
+      return {
+        trackId: 'full-stack',
+        passedQuizIds: [],
+        firstTryQuizIds: [],
+        exploredHotspotIds: [],
+      };
+    }
+    const p = JSON.parse(raw);
+    return {
+      trackId: getCareerTrack(p.trackId).id,
+      passedQuizIds: Array.isArray(p.passedQuizIds) ? p.passedQuizIds : [],
+      firstTryQuizIds: Array.isArray(p.firstTryQuizIds) ? p.firstTryQuizIds : [],
+      exploredHotspotIds: Array.isArray(p.exploredHotspotIds) ? p.exploredHotspotIds : [],
+    };
+  } catch {
+    return {
+      trackId: 'full-stack',
+      passedQuizIds: [],
+      firstTryQuizIds: [],
+      exploredHotspotIds: [],
+    };
+  }
+}
+
+function saveCareerState(career) {
+  try {
+    localStorage.setItem(CAREER_KEY, JSON.stringify(career));
   } catch {
     // Ignore storage errors
   }
@@ -292,6 +339,25 @@ export default function App() {
   const [storySceneIndex, setStorySceneIndex] = useState(0);
   const [storyPaused, setStoryPaused] = useState(false);
   const [storyAutoAdvance, setStoryAutoAdvance] = useState(false);
+
+  // SILICA v5: Semiconductor Career Tracks, 2D Interactive Checkpoints & Foundry Stamps
+  const [careerState, setCareerState] = useState(() => loadCareerState());
+  const [careerHubOpen, setCareerHubOpen] = useState(false);
+  const [careerHubTab, setCareerHubTab] = useState('track');
+  const [quizModal, setQuizModal] = useState({ open: false, quizzes: [], title: '2D Engineering Check' });
+  const [rewardBanner, setRewardBanner] = useState('');
+  const rewardTimerRef = useRef(null);
+
+  const careerStateRef = useRef(careerState);
+  useEffect(() => {
+    careerStateRef.current = careerState;
+  }, [careerState]);
+
+  const triggerRewardBanner = useCallback((msg) => {
+    setRewardBanner(msg);
+    clearTimeout(rewardTimerRef.current);
+    rewardTimerRef.current = setTimeout(() => setRewardBanner(''), 3800);
+  }, []);
 
   const stateRef = useRef(state);
   useEffect(() => {
@@ -530,6 +596,23 @@ export default function App() {
     return done;
   }, [completedLabIds]);
 
+  const passedQuizSet = useMemo(
+    () => new Set(careerState.passedQuizIds),
+    [careerState.passedQuizIds]
+  );
+
+  const careerProfile = useMemo(
+    () =>
+      computeCareerProfile({
+        trackId: careerState.trackId,
+        completedLabIds,
+        passedQuizIds: careerState.passedQuizIds,
+        firstTryQuizIds: careerState.firstTryQuizIds,
+        exploredHotspotIds: careerState.exploredHotspotIds,
+      }),
+    [careerState, completedLabIds]
+  );
+
   // 3D Part Spotlight selector: smoothly glides camera to exact layer & tracks live screen coords
   const selectHotspotRef = useRef(null);
   const handleSelectHotspot = useCallback((hotspot, { speak = true } = {}) => {
@@ -544,6 +627,14 @@ export default function App() {
     activeHotspotRef.current = hotspot;
     setActiveHotspot(hotspot);
     narrator.playSfx('whoosh');
+    // Quietly credit 3D part inspection XP (+15 XP per unique spotlight)
+    const hsKey = `${stateRef.current.chapter}:${hotspot.id}`;
+    setCareerState((prev) => {
+      if (prev.exploredHotspotIds.includes(hsKey)) return prev;
+      const next = { ...prev, exploredHotspotIds: [...prev.exploredHotspotIds, hsKey] };
+      saveCareerState(next);
+      return next;
+    });
     if (hotspot.cameraPose) {
       engineRef.current?.flyToCamera(hotspot.cameraPose, 0.9);
     }
@@ -757,11 +848,39 @@ export default function App() {
       };
       const specs = lab.specs(ctx);
       if (specs.length > 0 && specs.every((s) => s.ok)) {
-        const next = new Set(completedIdsRef.current);
+        const prevCompleted = completedIdsRef.current;
+        const c = careerStateRef.current;
+        const before = computeCareerProfile({
+          trackId: c.trackId,
+          completedLabIds: prevCompleted,
+          passedQuizIds: c.passedQuizIds,
+          firstTryQuizIds: c.firstTryQuizIds,
+          exploredHotspotIds: c.exploredHotspotIds,
+        });
+        const next = new Set(prevCompleted);
         next.add(lab.id);
         completedIdsRef.current = next;
         saveProgress(next, lab.id);
         setCompletedLabIds(next);
+
+        const after = computeCareerProfile({
+          trackId: c.trackId,
+          completedLabIds: next,
+          passedQuizIds: c.passedQuizIds,
+          firstTryQuizIds: c.firstTryQuizIds,
+          exploredHotspotIds: c.exploredHotspotIds,
+        });
+        if (after.rank.level > before.rank.level) {
+          triggerRewardBanner(`Promoted to ${after.rank.title} · ${after.xp} XP`);
+        } else if (after.earnedStampCount > before.earnedStampCount) {
+          const newlyEarned = after.stamps.find(
+            (st, idx) => st.earned && !before.stamps[idx]?.earned
+          );
+          if (newlyEarned) {
+            triggerRewardBanner(`Foundry Stamp Unlocked: ${newlyEarned.title} (+120 XP)`);
+          }
+        }
+
         if (uiModeRef.current === 'studio') {
           triggerToast(`Signed off: Day ${String(lab.day).padStart(2, '0')} · ${lab.title}`);
         }
@@ -772,7 +891,7 @@ export default function App() {
         }
       }
     },
-    [triggerToast, triggerMilestoneEvent]
+    [triggerToast, triggerRewardBanner, triggerMilestoneEvent]
   );
 
   const commitState = useCallback(
@@ -1182,11 +1301,142 @@ export default function App() {
   }, [triggerMilestoneEvent]);
 
   const handleNextLab = useCallback(() => {
-    const idx = LABS.findIndex((l) => l.id === state.activeLabId);
-    if (idx >= 0 && idx < LABS.length - 1) {
-      handleSelectLab(LABS[idx + 1].id);
+    const nextId = getNextTrackLab(careerState.trackId, state.activeLabId);
+    if (nextId) {
+      handleSelectLab(nextId);
     }
-  }, [state.activeLabId, handleSelectLab]);
+  }, [careerState.trackId, state.activeLabId, handleSelectLab]);
+
+  const handleSelectTrack = useCallback(
+    (nextTrackId, { jumpToLab = false } = {}) => {
+      const validTrack = getCareerTrack(nextTrackId);
+      narrator.playSfx('click');
+      setCareerState((prev) => {
+        if (prev.trackId === validTrack.id) return prev;
+        const next = { ...prev, trackId: validTrack.id };
+        saveCareerState(next);
+        return next;
+      });
+      if (jumpToLab) {
+        const targetLab = getRecommendedTrackLab(validTrack.id, completedIdsRef.current);
+        handleSelectLab(targetLab, { suppressWelcome: true });
+        triggerToast(`Role active: ${validTrack.title}`);
+      }
+    },
+    [handleSelectLab, triggerToast]
+  );
+
+  const handleOpenCareerHub = useCallback(
+    (tab = 'track') => {
+      narrator.playSfx('click');
+      handleSelectHotspot(null);
+      setActiveDrawer(null);
+      setProbeOpen(false);
+      setHelpOpen(false);
+      setDeepDiveOpen(false);
+      setInspectData(null);
+      setCareerHubTab(tab);
+      setCareerHubOpen(true);
+    },
+    [handleSelectHotspot]
+  );
+
+  const handleOpenLabQuiz = useCallback(
+    (labId) => {
+      const targetId = labId || stateRef.current.activeLabId;
+      const quiz = getQuizForLab(targetId);
+      const code = getTicketCode(careerState.trackId, targetId);
+      narrator.playSfx('click');
+      handleSelectHotspot(null);
+      setActiveDrawer(null);
+      setProbeOpen(false);
+      setHelpOpen(false);
+      setDeepDiveOpen(false);
+      setCareerHubOpen(false);
+      setInspectData(null);
+      setQuizModal({
+        open: true,
+        quizzes: [quiz],
+        title: `${code} · 2D Visual Checkpoint`,
+      });
+    },
+    [careerState.trackId, handleSelectHotspot]
+  );
+
+  const handleLaunchRoleDrill = useCallback(() => {
+    const track = getCareerTrack(careerState.trackId);
+    const drill = buildQuizDrill(track.labIds, new Set(careerState.passedQuizIds), 3);
+    if (!drill.length) return;
+    narrator.playSfx('click');
+    handleSelectHotspot(null);
+    setCareerHubOpen(false);
+    setQuizModal({
+      open: true,
+      quizzes: drill,
+      title: `${track.shortTitle} · 2D Role Sprint`,
+    });
+  }, [careerState.trackId, careerState.passedQuizIds, handleSelectHotspot]);
+
+  const handleLaunchDomainDrill = useCallback(
+    (workbenchId) => {
+      const wbLabIds = LABS.filter((l) => l.workbench === workbenchId).map((l) => l.id);
+      const drill = buildQuizDrill(wbLabIds, new Set(careerState.passedQuizIds), 3);
+      if (!drill.length) return;
+      const fw = FRIENDLY_WORKBENCHES[workbenchId];
+      narrator.playSfx('click');
+      handleSelectHotspot(null);
+      setCareerHubOpen(false);
+      setQuizModal({
+        open: true,
+        quizzes: drill,
+        title: `${fw?.friendlyName || workbenchId} · 2D Drill`,
+      });
+    },
+    [careerState.passedQuizIds, handleSelectHotspot]
+  );
+
+  const handleQuizPassed = useCallback(
+    (labId, { firstTry = false, alreadyPassed = false } = {}) => {
+      if (alreadyPassed) return;
+      setCareerState((prev) => {
+        if (prev.passedQuizIds.includes(labId)) return prev;
+        const before = computeCareerProfile({
+          trackId: prev.trackId,
+          completedLabIds: completedIdsRef.current,
+          passedQuizIds: prev.passedQuizIds,
+          firstTryQuizIds: prev.firstTryQuizIds,
+          exploredHotspotIds: prev.exploredHotspotIds,
+        });
+        const nextPassed = [...prev.passedQuizIds, labId];
+        const nextFirst =
+          firstTry && !prev.firstTryQuizIds.includes(labId)
+            ? [...prev.firstTryQuizIds, labId]
+            : prev.firstTryQuizIds;
+        const next = { ...prev, passedQuizIds: nextPassed, firstTryQuizIds: nextFirst };
+        saveCareerState(next);
+
+        const after = computeCareerProfile({
+          trackId: next.trackId,
+          completedLabIds: completedIdsRef.current,
+          passedQuizIds: next.passedQuizIds,
+          firstTryQuizIds: next.firstTryQuizIds,
+          exploredHotspotIds: next.exploredHotspotIds,
+        });
+        if (after.rank.level > before.rank.level) {
+          triggerRewardBanner(`Promoted to ${after.rank.title} · ${after.xp} XP`);
+        } else if (after.earnedStampCount > before.earnedStampCount) {
+          const newlyEarned = after.stamps.find(
+            (s, i) => s.earned && !before.stamps[i]?.earned
+          );
+          if (newlyEarned) {
+            triggerRewardBanner(`Foundry Stamp Unlocked: ${newlyEarned.title} (+120 XP)`);
+          }
+        }
+        return next;
+      });
+    },
+    [triggerRewardBanner]
+  );
 
   // Toggle mutual-exclusion drawers (never overlaps PrecisionInstruments!)
   const toggleDrawer = useCallback(
@@ -1401,7 +1651,17 @@ export default function App() {
 
   // Tactile keyboard shortcuts (1-7 workbenches, W scope, S slice, M mute, R reset, E EDA, C curriculum, ? guide, Esc close)
   useEffect(() => {
-    if (showIntro || tourActive || storyActive) return;
+    if (
+      showIntro ||
+      tourActive ||
+      storyActive ||
+      quizModal.open ||
+      careerHubOpen ||
+      helpOpen ||
+      deepDiveOpen
+    ) {
+      return;
+    }
     const onKeyDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
@@ -1434,6 +1694,8 @@ export default function App() {
         setActiveDrawer(null);
         setDeepDiveOpen(false);
         setHelpOpen(false);
+        setCareerHubOpen(false);
+        setQuizModal((q) => ({ ...q, open: false }));
         setProbeOpen(false);
       }
     };
@@ -1443,6 +1705,10 @@ export default function App() {
     showIntro,
     tourActive,
     storyActive,
+    quizModal.open,
+    careerHubOpen,
+    helpOpen,
+    deepDiveOpen,
     handleSelectChapter,
     toggleDrawer,
     handleToggleProbe,
@@ -1461,14 +1727,21 @@ export default function App() {
       {/* Full-Bleed Live Photorealistic 3D WebGL Stage */}
       <div id="silica-canvas-stage" ref={mountRef} className="canvas-stage" />
 
-      {/* Calm Opening Title over Live Orbiting Silicon Wafer */}
+      {/* Calm Opening Title + Engineering Role Selector over Live Orbiting Silicon Wafer */}
       <IntroOverlay
         visible={showIntro}
         completedCount={completedLabIds.size}
+        selectedTrackId={careerState.trackId}
+        onSelectTrack={(trId) => handleSelectTrack(trId, { jumpToLab: false })}
         onStartTour={handleStartTour}
         onStartStory={handleStartStory}
         onStartGuided={() => {
-          handleSelectLab(state.activeLabId || 'd1-l1', { suppressWelcome: true });
+          const track = getCareerTrack(careerState.trackId);
+          const curInTrack = track.labIds.includes(state.activeLabId);
+          const targetLab = curInTrack
+            ? state.activeLabId
+            : getRecommendedTrackLab(track.id, completedLabIds);
+          handleSelectLab(targetLab || 'd1-l1', { suppressWelcome: true });
           setShowIntro(false);
           engineRef.current?.resetCamera();
         }}
@@ -1495,6 +1768,9 @@ export default function App() {
           totalLabCount={LABS.length}
           curriculumOpen={activeDrawer === 'curriculum'}
           onToggleCurriculum={() => toggleDrawer('curriculum')}
+          careerProfile={careerProfile}
+          careerOpen={careerHubOpen}
+          onOpenCareerHub={() => handleOpenCareerHub('track')}
           edaOpen={activeDrawer === 'eda'}
           onToggleEda={() => toggleDrawer('eda')}
           helpOpen={helpOpen}
@@ -1540,6 +1816,8 @@ export default function App() {
           !storyActive &&
           !tourActive &&
           !helpOpen &&
+          !careerHubOpen &&
+          !quizModal.open &&
           !inspectData &&
           !activeHotspot &&
           !toastMsg &&
@@ -1558,6 +1836,9 @@ export default function App() {
             open={activeDrawer === 'curriculum'}
             uiMode={uiMode}
             onToggleUiMode={handleToggleUiMode}
+            trackId={careerState.trackId}
+            onOpenCareerHub={() => handleOpenCareerHub('track')}
+            passedQuizIds={passedQuizSet}
             activeLabId={state.activeLabId}
             completedLabIds={completedLabIds}
             mode={state.mode}
@@ -1570,7 +1851,17 @@ export default function App() {
               completedIdsRef.current = empty;
               setCompletedLabIds(empty);
               saveProgress(empty, 'd1-l1');
-              handleSelectLab('d1-l1', { suppressWelcome: true });
+              const resetCareer = {
+                trackId: careerState.trackId,
+                passedQuizIds: [],
+                firstTryQuizIds: [],
+                exploredHotspotIds: [],
+              };
+              setCareerState(resetCareer);
+              saveCareerState(resetCareer);
+              handleSelectLab(getRecommendedTrackLab(careerState.trackId, empty), {
+                suppressWelcome: true,
+              });
               triggerToast('Progress reset cleanly');
             }}
             onClose={() => setActiveDrawer(null)}
@@ -1619,6 +1910,10 @@ export default function App() {
         <div className="bottom-region">
           <MissionCard
             uiMode={uiMode}
+            trackId={careerState.trackId}
+            quizPassed={passedQuizSet.has(activeLab.id)}
+            onOpenQuiz={() => handleOpenLabQuiz(activeLab.id)}
+            onOpenCareerHub={(tab = 'track') => handleOpenCareerHub(tab)}
             activeLab={activeLab}
             specs={activeSpecs}
             liveFeedbackText={liveFeedbackText}
@@ -1641,6 +1936,7 @@ export default function App() {
               setActiveDrawer(null);
               setProbeOpen(false);
               setHelpOpen(false);
+              setCareerHubOpen(false);
               setDeepDiveOpen(true);
             }}
             onNextLab={handleNextLab}
@@ -1723,7 +2019,7 @@ export default function App() {
       {/* Slim Floating Studio Narration Subtitles (never duplicates active Spotlight card; mounts cleanly top-center in Focus Mode!) */}
       <NarrationCaptionBar
         audioState={audioState}
-        visible={!showIntro && !storyActive && !tourActive && !activeHotspot}
+        visible={!showIntro && !storyActive && !tourActive && !activeHotspot && !careerHubOpen && !quizModal.open}
         offsetTop={state.sliceEnabled ? 116 : uiMode === 'focus' ? 16 : 66}
         onPauseResume={handlePauseResumeNarration}
         onStop={handleStopNarration}
@@ -1800,6 +2096,36 @@ export default function App() {
         onClose={() => setDeepDiveOpen(false)}
       />
 
+      {/* SILICA v5: Semiconductor Career Studio, Role Tracks, 2D Drills & Foundry Stamps */}
+      <CareerHubModal
+        open={careerHubOpen && !showIntro && !storyActive}
+        tab={careerHubTab}
+        onTabChange={setCareerHubTab}
+        profile={careerProfile}
+        activeLabId={state.activeLabId}
+        completedLabIds={completedLabIds}
+        passedQuizIds={passedQuizSet}
+        onSelectTrack={(nextId) => handleSelectTrack(nextId, { jumpToLab: false })}
+        onSelectLab={(labId) => handleSelectLab(labId)}
+        onLaunchLabQuiz={(labId) => handleOpenLabQuiz(labId)}
+        onLaunchRoleDrill={handleLaunchRoleDrill}
+        onLaunchDomainDrill={handleLaunchDomainDrill}
+        onClose={() => setCareerHubOpen(false)}
+      />
+
+      {/* SILICA v5: Interactive 2D Visual Checkpoint & Engineering Diagnostic Popup */}
+      <QuizPopupModal
+        open={quizModal.open && !showIntro && !storyActive}
+        quizzes={quizModal.quizzes}
+        title={quizModal.title}
+        mentor={careerProfile.track.mentor}
+        alreadyPassedIds={passedQuizSet}
+        onQuizPassed={handleQuizPassed}
+        onSpeak={handleSpeakText}
+        onPlaySfx={(name) => narrator.playSfx(name)}
+        onClose={() => setQuizModal((q) => ({ ...q, open: false }))}
+      />
+
       {/* Click-Any-Layer Spatial Inspector Popover */}
       <InspectorPopover
         inspectData={storyActive ? null : inspectData}
@@ -1813,6 +2139,23 @@ export default function App() {
         <div id="toast-banner" className="toast-banner glass-surface" role="status">
           {toastMsg}
         </div>
+      )}
+
+      {/* Calm Bottom-Right Foundry Stamp / Rank Promotion Pill */}
+      {rewardBanner && !showIntro && !storyActive && (
+        <button
+          id="reward-toast"
+          type="button"
+          className="reward-toast glass-surface"
+          role="status"
+          onClick={() => {
+            setRewardBanner('');
+            handleOpenCareerHub('badges');
+          }}
+        >
+          <span className="reward-toast-dot" aria-hidden="true" />
+          <span>{rewardBanner}</span>
+        </button>
       )}
     </main>
   );

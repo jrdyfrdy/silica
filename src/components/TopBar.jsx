@@ -10,6 +10,7 @@ import {
   Sparkles,
   Layers,
   ChevronDown,
+  Award,
 } from 'lucide-react';
 import { WORKBENCHES } from '../data/chapters';
 import { FRIENDLY_WORKBENCHES } from '../data/discoveryGuides';
@@ -47,6 +48,9 @@ export function TopBar({
   totalLabCount,
   curriculumOpen,
   onToggleCurriculum,
+  careerProfile,
+  careerOpen,
+  onOpenCareerHub,
   edaOpen,
   onToggleEda,
   helpOpen,
@@ -205,6 +209,20 @@ export function TopBar({
               <span className="util-label">Slice</span>
             </button>
           </>
+        )}
+
+        {onOpenCareerHub && careerProfile && (
+          <button
+            id="btn-career-hub"
+            type="button"
+            className={`util-btn util-career-pill glass-surface ${careerOpen ? 'is-active' : ''}`}
+            onClick={onOpenCareerHub}
+            title={`${careerProfile.track.title} · ${careerProfile.rank.title} (${careerProfile.xp} XP) — Switch roles, run 2D Quiz Drills & view Foundry Stamps`}
+          >
+            <Award size={14} strokeWidth={1.9} color="#e08a4b" />
+            <span className="util-label">{careerProfile.rank.shortTitle}</span>
+            <span className="util-xp-badge mono">{careerProfile.xp} XP</span>
+          </button>
         )}
 
         <NarratorMenuButton

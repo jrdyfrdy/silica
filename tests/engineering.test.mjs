@@ -26,6 +26,21 @@ import {
   SCENE_HOTSPOTS,
 } from '../src/data/discoveryGuides.js';
 import {
+  CAREER_TRACKS,
+  ENGINEER_RANKS,
+  FOUNDRY_STAMPS,
+  WORKPLACE_BRIEFS,
+  computeCareerProfile,
+  getNextTrackLab,
+  getTicketCode,
+} from '../src/data/careerTracks.js';
+import {
+  DIAGRAM_HOTSPOT_IDS,
+  LAB_QUIZZES,
+  buildQuizDrill,
+  getOrderedOptions,
+} from '../src/data/quizCatalog.js';
+import {
   createBlankMask,
   createInverterMask,
   createLatchupBugMask,
@@ -511,9 +526,108 @@ test('Calm Discovery: all 42 self-paced lab guides, verified ControlDock highlig
   assert.deepEqual(LAB_DISCOVERY_GUIDES['d1-l1'].focusControls, ['vGate']);
 });
 
+/* ==================== 13. CAREER TRACKS, WORKPLACE BRIEFS & 42 2D QUIZZES ==================== */
+test('Silicon Career Studio: 4 tracks, 42 workplace briefs, XP/Rank/Stamps & 42 interactive 2D quizzes', () => {
+  const labSet = new Set(LABS.map((l) => l.id));
+  const diagramSrc = fs.readFileSync(
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/components/Diagram2D.jsx'),
+    'utf8'
+  );
+
+  // 1. Validate all 4 Career Tracks & ticket routing
+  assert.equal(CAREER_TRACKS.length, 4);
+  for (const tr of CAREER_TRACKS) {
+    assert.ok(tr.id && tr.title && tr.ticketPrefix && tr.mentor?.name && tr.labIds.length >= 16);
+    const seenCodes = new Set();
+    for (const lid of tr.labIds) {
+      assert.ok(labSet.has(lid), `Unknown lab '${lid}' in track '${tr.id}'`);
+      const code = getTicketCode(tr.id, lid);
+      assert.ok(code.startsWith(`${tr.ticketPrefix}-`), `Bad ticket code ${code}`);
+      assert.ok(!seenCodes.has(code), `Duplicate ticket code ${code} in ${tr.id}`);
+      seenCodes.add(code);
+    }
+    const firstNext = getNextTrackLab(tr.id, tr.labIds[0]);
+    assert.equal(firstNext, tr.labIds[1], `Expected next track lab for ${tr.id}`);
+    assert.equal(
+      getNextTrackLab(tr.id, tr.labIds[tr.labIds.length - 1]),
+      null,
+      `Final ticket of ${tr.id} should return null instead of overshooting off-track`
+    );
+    assert.ok(tr.labIds.includes('d1-l1'), `Track ${tr.id} should include d1-l1 beginner onboarding`);
+  }
+
+  // 2. Validate all 42 Workplace Briefs & 42 Interactive 2D Quizzes
+  let hotspotQuizCount = 0;
+  let choiceQuizCount = 0;
+  const correctSlots = new Set();
+  for (const lab of LABS) {
+    const brief = WORKPLACE_BRIEFS[lab.id];
+    assert.ok(brief && brief.team && brief.brief && brief.deliverable, `Missing workplace brief for ${lab.id}`);
+
+    const q = LAB_QUIZZES[lab.id];
+    assert.ok(q, `Missing 2D quiz for ${lab.id}`);
+    assert.equal(q.labId, lab.id);
+    assert.ok(q.question && q.explanation && q.badge);
+    const validSpots = DIAGRAM_HOTSPOT_IDS[q.diagramType];
+    assert.ok(Array.isArray(validSpots), `Invalid diagramType '${q.diagramType}' on ${lab.id}`);
+
+    if (q.mode === 'hotspot') {
+      hotspotQuizCount++;
+      assert.ok(
+        validSpots.includes(q.targetHotspot),
+        `Invalid targetHotspot '${q.targetHotspot}' for ${q.diagramType} on ${lab.id}`
+      );
+      assert.ok(
+        diagramSrc.includes(`spotProps('${q.targetHotspot}'`),
+        `Diagram2D.jsx missing clickable spotProps('${q.targetHotspot}') used by ${lab.id}`
+      );
+      assert.ok(q.defaultHint, `Missing defaultHint on hotspot quiz ${lab.id}`);
+    } else if (q.mode === 'choice') {
+      choiceQuizCount++;
+      assert.ok(Array.isArray(q.options) && q.options.length >= 3, `Expected >=3 choices on ${lab.id}`);
+      assert.ok(q.options.some((o) => o.id === q.correctId), `correctId not in options on ${lab.id}`);
+      assert.ok(q.hint, `Missing coaching hint on choice quiz ${lab.id}`);
+      const ordered = getOrderedOptions(q);
+      correctSlots.add(ordered.findIndex((o) => o.id === q.correctId));
+    } else {
+      assert.fail(`Unknown quiz mode '${q.mode}' on ${lab.id}`);
+    }
+  }
+  assert.ok(hotspotQuizCount >= 10, `Expected >=10 click-on-2D-diagram quizzes, got ${hotspotQuizCount}`);
+  assert.ok(choiceQuizCount >= 20, `Expected >=20 visual choice quizzes, got ${choiceQuizCount}`);
+  assert.equal(correctSlots.size, 3, `Expected shuffled answers across all 3 slots, got ${[...correctSlots]}`);
+
+  // 3. Validate 3-question Role Sprint drill builder
+  const dvTrack = CAREER_TRACKS.find((t) => t.id === 'dv-engineer');
+  const drill = buildQuizDrill(dvTrack.labIds, new Set(['d1-l1']), 3);
+  assert.equal(drill.length, 3);
+  assert.ok(!drill.some((q) => q.labId === 'd1-l1'), 'Drill should prioritize unpassed quizzes first');
+
+  // 4. Validate XP, Rank ladder & Foundry Stamps math
+  const starter = computeCareerProfile({ trackId: 'ic-design' });
+  assert.equal(starter.xp, 0);
+  assert.equal(starter.rank.level, 1);
+  assert.equal(starter.earnedStampCount, 0);
+
+  const mid = computeCareerProfile({
+    trackId: 'dv-engineer',
+    completedLabIds: new Set(['d1-l1', 'd10-l1', 'd11-l2', 'd12-l1']),
+    passedQuizIds: new Set(['d1-l1', 'd10-l1', 'd11-l2', 'd12-l1', 'd4-l1']),
+    firstTryQuizIds: new Set(['d1-l1', 'd10-l1', 'd11-l2', 'd12-l1', 'd4-l1']),
+    exploredHotspotIds: new Set(['mosfet:gate', 'mosfet:oxide']),
+  });
+  assert.ok(mid.stamps.find((s) => s.id === 'first-silicon')?.earned);
+  assert.ok(mid.stamps.find((s) => s.id === 'sharp-eye')?.earned);
+  assert.ok(mid.stamps.find((s) => s.id === 'dv-bug-hunter')?.earned);
+  assert.ok(mid.rank.level >= 3, `Expected Rank >= 3, got ${mid.rank.title} (${mid.xp} XP)`);
+  assert.equal(mid.firstTryAccuracy, 100);
+  assert.equal(ENGINEER_RANKS.length, 6);
+  assert.equal(FOUNDRY_STAMPS.length, 8);
+});
+
 if (process.exitCode) {
   console.error('\nSome engineering tests failed!');
   process.exit(1);
 } else {
-  console.log(`\nALL ${passed}/${passed} SILICA v4 ENGINEERING & UX TESTS PASSED!\n`);
+  console.log(`\nALL ${passed}/${passed} SILICA v5 CAREER & ENGINEERING TESTS PASSED!\n`);
 }

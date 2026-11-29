@@ -2969,3 +2969,1185 @@ input {
   }
 }
 
+
+
+/* ============================================================================
+ * SILICA v5.0 — Silicon Career Studio, Workplace Tickets & 2D Visual Quizzes
+ * ============================================================================ */
+
+/* ---------- Intro 4-Track Engineering Role Picker ---------- */
+.intro-track-picker {
+  margin: 0 0 22px;
+  max-width: 600px;
+}
+
+.intro-track-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-bottom: 9px;
+}
+
+.intro-track-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 472px;
+  margin-bottom: 11px;
+}
+
+.intro-track-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(15, 20, 28, 0.74);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s var(--ease-out), border-color 0.18s var(--ease-out), color 0.18s var(--ease-out);
+}
+
+.intro-track-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--hairline-strong);
+  color: var(--text-primary);
+}
+
+.intro-track-pill.is-active {
+  background: rgba(79, 209, 229, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--text-primary);
+}
+
+.intro-track-code {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent-copper);
+}
+
+.intro-track-pill.is-active .intro-track-code {
+  color: var(--accent-silicon);
+}
+
+.intro-track-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.intro-track-summary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* ---------- TopBar Compact Career Rank & XP Pill ---------- */
+.util-career-pill {
+  gap: 6px;
+  padding-right: 9px;
+}
+
+.util-xp-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- MissionCard Workplace Ticket Brief & 2D Check CTA ---------- */
+.discovery-ticket-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  margin-left: -4px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+
+.discovery-ticket-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--hairline);
+  color: var(--text-primary);
+}
+
+.discovery-ticket-code {
+  color: var(--accent-copper);
+  font-weight: 600;
+}
+
+.workplace-brief-strip {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(224, 138, 75, 0.06);
+  margin-bottom: 10px;
+}
+
+.workplace-brief-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-copper);
+  margin-bottom: 3px;
+}
+
+.workplace-brief-text {
+  margin: 0;
+  font-size: 11.8px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.discovery-quiz-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  margin: 10px 0 8px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.discovery-quiz-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.discovery-quiz-btn.compact {
+  height: 32px;
+  margin: 10px 0 4px;
+  font-size: 12px;
+}
+
+.discovery-quiz-btn.is-passed {
+  background: rgba(62, 201, 154, 0.1);
+  border-color: var(--hairline);
+  color: var(--text-primary);
+}
+
+.discovery-quiz-xp {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--accent-copper);
+}
+
+/* ---------- CurriculumDrawer Role & Track Filter Bar ---------- */
+.drawer-role-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 18px 12px;
+}
+
+.drawer-role-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s;
+}
+
+.drawer-role-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.drawer-scope-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.drawer-scope-btn {
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.drawer-scope-btn.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+/* ---------- Interactive 2D SVG Engineering Diagrams ---------- */
+.diagram-2d-frame {
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: #0a0e14;
+  padding: 8px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.diagram-2d-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.d2d-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: #eef3f8;
+  letter-spacing: 0.04em;
+}
+
+.d2d-mono {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  fill: #a7bacf;
+}
+
+.d2d-mono-bright {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #dff6fb;
+}
+
+.d2d-muted {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  fill: #8da0b5;
+  letter-spacing: 0.04em;
+}
+
+.d2d-accent {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #4fd1e5;
+  letter-spacing: 0.04em;
+}
+
+.d2d-copper {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #e89b5a;
+  letter-spacing: 0.04em;
+}
+
+.d2d-jade {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #3ec99a;
+  letter-spacing: 0.04em;
+}
+
+.d2d-amber {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  fill: #f59e42;
+  letter-spacing: 0.04em;
+}
+
+.d2d-dark-lbl {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  fill: #0b0f14;
+}
+
+.d2d-spot.is-interactive {
+  cursor: pointer;
+  transition: opacity 0.16s, filter 0.16s;
+}
+
+.d2d-spot.is-interactive:hover {
+  filter: brightness(1.25);
+}
+
+.d2d-spot.is-interactive:focus-visible {
+  outline: none;
+  filter: brightness(1.3);
+}
+
+.d2d-spot.is-correct rect:first-of-type:not(.d2d-hit-rect),
+.d2d-spot.is-correct circle,
+.d2d-spot.is-correct path {
+  stroke: #3ec99a !important;
+  stroke-width: 2.4 !important;
+}
+
+.d2d-spot.is-wrong rect:first-of-type:not(.d2d-hit-rect),
+.d2d-spot.is-wrong circle,
+.d2d-spot.is-wrong path {
+  stroke: #f59e42 !important;
+  stroke-width: 2.2 !important;
+}
+
+/* ---------- 2D Interactive Quiz Popup Modal ---------- */
+.quiz-modal {
+  width: min(560px, calc(100vw - 28px));
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  padding: 20px 22px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--hairline-strong);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 36%),
+    var(--surface-glass-strong);
+  animation: popIn 0.2s var(--ease-out);
+}
+
+.quiz-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.quiz-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quiz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-primary);
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.quiz-step-pill {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.quiz-question {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.quiz-hotspot-cue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(79, 209, 229, 0.07);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  margin-bottom: 10px;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.quiz-option-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.42;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.quiz-option-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--hairline-strong);
+}
+
+.quiz-option-btn.is-correct {
+  background: rgba(62, 201, 154, 0.14);
+  border-color: rgba(62, 201, 154, 0.45);
+}
+
+.quiz-option-btn.is-wrong {
+  background: rgba(245, 158, 66, 0.12);
+  border-color: rgba(245, 158, 66, 0.4);
+}
+
+.quiz-opt-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.quiz-opt-text {
+  flex: 1;
+}
+
+.quiz-hint-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(245, 158, 66, 0.09);
+  margin-bottom: 12px;
+}
+
+.quiz-hint-kicker {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  color: var(--accent-amber);
+  margin-bottom: 4px;
+}
+
+.quiz-hint-box p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-primary);
+}
+
+.quiz-solved-box {
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--hairline);
+  background: rgba(62, 201, 154, 0.1);
+  margin-bottom: 14px;
+}
+
+.quiz-solved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.quiz-solved-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--accent-jade);
+}
+
+.quiz-xp-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(62, 201, 154, 0.18);
+  color: var(--accent-jade);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.quiz-explanation {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.52;
+  color: var(--text-primary);
+}
+
+.quiz-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+.quiz-foot-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.discovery-ghost-btn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.discovery-ghost-btn:hover {
+  color: var(--text-primary);
+}
+
+.quiz-summary-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 22px 12px 12px;
+  gap: 12px;
+}
+
+.quiz-summary-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(62, 201, 154, 0.12);
+  border: 1px solid var(--hairline);
+}
+
+.quiz-summary-title {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.quiz-summary-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  max-width: 380px;
+}
+
+.quiz-xp-earned {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(62, 201, 154, 0.14);
+  color: var(--accent-jade);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ---------- 3-Tab Silicon Career & Workplace Hub Modal ---------- */
+.career-modal {
+  width: min(740px, calc(100vw - 28px));
+  max-height: calc(100dvh - 44px);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 22px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--hairline-strong);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 32%),
+    var(--surface-glass-strong);
+  animation: popIn 0.2s var(--ease-out);
+  overflow: hidden;
+}
+
+.career-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.career-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--accent-copper);
+  margin-bottom: 4px;
+}
+
+.career-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.career-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.career-xp-block {
+  min-width: 150px;
+}
+
+.career-xp-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-align: right;
+  margin-bottom: 5px;
+}
+
+.career-xp-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.career-xp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-jade);
+  transition: width 0.35s var(--ease-out);
+}
+
+.career-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.26);
+  margin-bottom: 16px;
+}
+
+.career-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+
+.career-tab:hover {
+  color: var(--text-primary);
+}
+
+.career-tab.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.career-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 4px;
+}
+
+.career-role-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.career-role-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.career-role-card:hover {
+  background: rgba(255, 255, 255, 0.065);
+}
+
+.career-role-card.is-active {
+  background: rgba(79, 209, 229, 0.11);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+.career-role-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+}
+
+.career-role-prefix {
+  color: var(--accent-copper);
+  font-weight: 600;
+}
+
+.career-role-card.is-active .career-role-prefix {
+  color: var(--accent-silicon);
+}
+
+.career-role-count {
+  color: var(--text-muted);
+}
+
+.career-role-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.career-role-mentor {
+  margin-top: auto;
+  padding-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.career-mentor-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.career-mentor-avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(224, 138, 75, 0.16);
+  color: var(--accent-copper);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.career-mentor-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.career-mentor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.career-mentor-meta strong {
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.career-mentor-role {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.career-mentor-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.career-ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.career-ticket-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.025);
+  transition: background 0.15s;
+}
+
+.career-ticket-row:hover {
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.career-ticket-row.is-current {
+  background: rgba(79, 209, 229, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.career-ticket-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+}
+
+.career-ticket-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.career-ticket-code {
+  font-size: 11px;
+  color: var(--accent-copper);
+  width: 60px;
+  flex-shrink: 0;
+}
+
+.career-ticket-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.career-ticket-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.career-ticket-team {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.career-ticket-quiz-btn {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.career-ticket-quiz-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
+.career-ticket-quiz-btn.is-passed {
+  background: rgba(62, 201, 154, 0.14);
+  color: var(--accent-jade);
+}
+
+/* Tab 2: 2D Drills */
+.career-drill-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.career-drill-title {
+  margin: 0 0 5px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.career-drill-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  max-width: 440px;
+}
+
+.career-domain-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.career-domain-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.career-domain-card:hover {
+  background: rgba(255, 255, 255, 0.075);
+  border-color: var(--hairline-strong);
+}
+
+.career-domain-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.quiz-code-nowrap {
+  white-space: nowrap;
+}
+
+.quiz-inline-code {
+  display: inline;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(79, 209, 229, 0.11);
+  color: #bceef7;
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+.career-domain-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+}
+
+.career-domain-ch {
+  color: var(--accent-silicon);
+}
+
+.career-domain-stat {
+  color: var(--text-muted);
+}
+
+.career-domain-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.career-domain-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+/* Tab 3: Foundry Sign-Off Stamps (Full opacity for crisp WCAG AA >= 6.8:1 contrast!) */
+.career-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.career-stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.career-stat-val {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.career-stat-lbl {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.career-stamps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.foundry-stamp {
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.foundry-stamp.is-earned {
+  background: rgba(62, 201, 154, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.foundry-stamp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.foundry-stamp-code {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.foundry-stamp.is-earned .foundry-stamp-code {
+  color: var(--accent-copper);
+}
+
+.foundry-stamp-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--accent-jade);
+}
+
+.foundry-stamp-status.is-locked {
+  color: var(--text-muted);
+}
+
+.foundry-stamp-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 3px;
+}
+
+.foundry-stamp-desc {
+  margin: 0;
+  font-size: 11.8px;
+  line-height: 1.44;
+  color: var(--text-secondary);
+}
+
+/* Calm Bottom-Right Foundry Stamp / Rank Promotion Pill */
+.reward-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 42;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface-glass-strong);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  animation: fadeSlideUp 0.26s var(--ease-out);
+}
+
+.reward-toast:hover {
+  background: rgba(24, 32, 43, 0.94);
+}
+
+.reward-toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent-jade);
+}
+
+@media (max-width: 1320px) {
+  .util-career-pill .util-label {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .career-role-grid,
+  .career-stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .career-domain-grid,
+  .career-stamps-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .career-mentor-strip,
+  .career-drill-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
